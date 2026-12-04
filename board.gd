@@ -2,10 +2,10 @@ extends Control
 
 signal path_selected(index: int)
 
-const SPACING = 45.0
-const ORIGIN = Vector2(53, 54)
-const INK = Color("#c3b9ff")
-const GRID = Color("#394260")
+const SPACING = 60.0
+const ORIGIN = Vector2(36, 36)
+const INK = Color("#43284f")
+const GRID = Color("#dfc5af")
 const SLITHER_SPEED = 960.0
 
 # Each path lists its corners from tail to tip.
@@ -101,7 +101,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if not event.pressed:
 		return
-	var closest := 18.0
+	var closest := SPACING * 0.4
 	var selected := -1
 	for index in active:
 		var path: Array = LEVEL[index]
@@ -131,10 +131,10 @@ func _draw_path(index: int) -> void:
 	var offset := Vector2.ZERO
 	var heading := Vector2(direction(index))
 	if index == highlighted:
-		color = Color("#7af2d5")
+		color = Color("#32785e")
 	if index == moving:
 		if blocked:
-			color = Color("#ff809c")
+			color = Color("#b74236")
 			offset = heading * sin(motion * PI) * 10.0
 	var points := PackedVector2Array()
 	for cell in LEVEL[index]:

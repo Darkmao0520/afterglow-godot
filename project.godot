@@ -10,10 +10,11 @@ window/size/viewport_height=840
 window/size/window_width_override=450
 window/size/window_height_override=788
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/handheld/orientation=1
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.047, 0.067, 0.126, 1)
+environment/defaults/default_clear_color=Color(1, 0.952941, 0.87451, 1)
