@@ -6,6 +6,7 @@ const SPACING = 45.0
 const ORIGIN = Vector2(53, 54)
 const INK = Color("#c3b9ff")
 const GRID = Color("#394260")
+const SLITHER_SPEED = 960.0
 
 # Each path lists its corners from tail to tip.
 const LEVEL = [
@@ -68,8 +69,20 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	moving = index
 	blocked = is_blocked
 	highlighted = -1
+	motion = 0.0
 	animation = create_tween()
-	animation.tween_method(_update_motion, 0.0, 1.0, 0.28)
+	if is_blocked:
+		animation.tween_method(_update_motion, 0.0, 1.0, 0.28)
+	else:
+		var path: Array = LEVEL[index]
+		var length := 0.0
+		for i in range(1, path.size()):
+			length += _point(path[i - 1]).distance_to(_point(path[i]))
+		var heading := Vector2(direction(index))
+		var edge := maxf(0.0, heading.dot(size))
+		var exit_distance := edge - heading.dot(_point(path[-1]))
+		var travel := length + exit_distance + 4.0
+		animation.tween_method(_update_motion, 0.0, travel, travel / SLITHER_SPEED)
 	await animation.finished
 	if not is_blocked:
 		active.erase(index)
@@ -123,15 +136,29 @@ func _draw_path(index: int) -> void:
 		if blocked:
 			color = Color("#ff809c")
 			offset = heading * sin(motion * PI) * 10.0
-		else:
-			offset = heading * motion * motion * 160.0
-			color.a = 1.0 - motion
 	var points := PackedVector2Array()
 	for cell in LEVEL[index]:
 		points.append(_point(cell) + offset)
+	if index == moving and not blocked and motion > 0.0:
+		points = _slither_points(points, heading, motion)
 	draw_polyline(points, color, 5.0, true)
 	for point in points:
 		draw_circle(point, 2.5, color, true, -1.0, true)
 	var tip := points[-1] + heading * 8.0
 	var wing := heading.orthogonal() * 8.0
 	draw_colored_polygon(PackedVector2Array([tip, points[-1] - heading * 6.0 + wing, points[-1] - heading * 6.0 - wing]), color)
+
+func _slither_points(path: PackedVector2Array, heading: Vector2, travel: float) -> PackedVector2Array:
+	# Advance the tail by the same distance as the head, retaining the bends between them.
+	var remaining := travel
+	var head := path[-1] + heading * travel
+	for i in range(1, path.size()):
+		var segment_length := path[i - 1].distance_to(path[i])
+		if remaining < segment_length:
+			var tail := path[i - 1].move_toward(path[i], remaining)
+			var points := PackedVector2Array([tail])
+			points.append_array(path.slice(i))
+			points.append(head)
+			return points
+		remaining -= segment_length
+	return PackedVector2Array([path[-1] + heading * remaining, head])
