@@ -44,11 +44,12 @@ func place(control: Control, rect: Rect2) -> void:
 	control.position = rect.position
 	control.size = rect.size
 
-func panel(rect: Rect2, fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> void:
+func panel(rect: Rect2, fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> Panel:
 	var control := Panel.new()
 	control.add_theme_stylebox_override("panel", box(fill, radius, border))
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	place(control, rect)
+	return control
 
 func caption(value: String, rect: Rect2, font_size: int, color: Color, centered := false) -> Label:
 	var label := Label.new()
@@ -80,7 +81,12 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false, cu
 	place(button, rect)
 	return button
 
-func new_page() -> void:
+func anchor_vertically(control: Control, edge: float, top: float) -> void:
+	var height := control.size.y
+	control.set_anchor_and_offset(SIDE_BOTTOM, edge, top + height)
+	control.set_anchor_and_offset(SIDE_TOP, edge, top)
+
+func new_page(full_height := false) -> void:
 	if is_instance_valid(page):
 		remove_child(page)
 		page.queue_free()
@@ -91,9 +97,12 @@ func new_page() -> void:
 	page.offset_right = 240
 	page.offset_top = -420
 	page.offset_bottom = 420
+	if full_height:
+		page.set_anchor_and_offset(SIDE_TOP, 0.0, 0.0)
+		page.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
 
 func show_home() -> void:
-	new_page()
+	new_page(true)
 	caption("Afterglow", Rect2(30, 31, 252, 61), 36, PLUM)
 	var rules := action("?", Rect2(330, 38, 52, 49), show_rules, false, PEACH, PLUM)
 	rules.tooltip_text = "How to play"
@@ -101,18 +110,30 @@ func show_home() -> void:
 	settings.tooltip_text = "Settings"
 	settings.add_theme_font_size_override("font_size", 24)
 
-	panel(Rect2(30, 113, 420, 435), PLUM, 32)
+	var artwork := panel(Rect2(30, 0, 420, 435), PLUM, 32)
+	anchor_vertically(artwork, 0.5, -217.5)
+	artwork.pivot_offset = artwork.size / 2.0
+	var resize_art := func():
+		var artwork_scale := minf(1.0, artwork.get_parent().size.y * 0.25 / artwork.size.y)
+		artwork.scale = Vector2.ONE * artwork_scale
+	page.resized.connect(resize_art)
+	resize_art.call()
+
 	var illustration := Control.new()
 	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	artwork.add_child(illustration)
 	illustration.draw.connect(draw_home_art.bind(illustration))
-	place(illustration, Rect2(30, 113, 420, 435))
-	caption("First Light", Rect2(45, 455, 390, 70), 40, CREAM, true)
+	var stage_name := caption("First Light", Rect2(15, 342, 390, 70), 40, CREAM, true)
+	stage_name.reparent(artwork, false)
 
-	panel(Rect2(211, 578, 58, 58), accent, 29)
-	caption("✓" if cleared else "1", Rect2(211, 578, 58, 58), 24, PLUM, true)
-	var play := action("Replay" if cleared else "Play", Rect2(48, 663, 384, 76),
-		start_level, true)
+	var badge := panel(Rect2(211, 0, 58, 58), accent, 29)
+	anchor_vertically(badge, 1.0, -172.0)
+	var level := caption("✓" if cleared else "1", Rect2(211, 0, 58, 58), 24, PLUM, true)
+	anchor_vertically(level, 1.0, -172.0)
+	var play := action("▶", Rect2(48, 0, 384, 76), start_level, true)
+	play.tooltip_text = "Replay Level 1" if cleared else "Play Level 1"
 	play.add_theme_font_size_override("font_size", 30)
+	anchor_vertically(play, 1.0, -100.0)
 
 func draw_home_art(art: Control) -> void:
 	var sun := Vector2(252, 158)
@@ -165,7 +186,7 @@ func show_rules() -> void:
 	action("Play Level 1  →", Rect2(32, 693, 416, 70), start_level, true)
 
 func start_level() -> void:
-	new_page()
+	new_page(true)
 	life = 3
 	finished = false
 	action("←", Rect2(32, 33, 50, 46), show_home)
@@ -173,15 +194,18 @@ func start_level() -> void:
 	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
 	panel(Rect2(32, 100, 416, 1), BORDER, 0)
 	hearts = caption("", Rect2(32, 117, 220, 44), 27, CORAL)
-	hint = action("Hint", Rect2(343, 117, 105, 45), show_hint)
+	hint = action("✦", Rect2(398, 117, 50, 45), show_hint)
+	hint.tooltip_text = "Hint"
 
 	board = Board.new()
 	board.clip_contents = true
-	place(board, Rect2(24, 204, 432, 432))
+	place(board, Rect2(24, 0, 432, 432))
+	anchor_vertically(board, 0.5, -216.0)
 	board.path_selected.connect(choose_path)
 	board.reset()
 
-	status = caption("", Rect2(32, 652, 416, 36), 18, CORAL, true)
+	status = caption("", Rect2(32, 0, 416, 36), 18, CORAL, true)
+	anchor_vertically(status, 1.0, -60.0)
 	update_hud()
 
 func update_hud() -> void:
@@ -221,7 +245,9 @@ func choose_path(index: int) -> void:
 func end_level(won: bool) -> void:
 	finished = true
 	hint.disabled = true
-	panel(Rect2(44, 331, 392, 178), PEACH, 20, BORDER)
-	caption("Puzzle cleared!" if won else "Out of lives", Rect2(52, 347, 376, 56), 32, PLUM, true)
-	action("Back to trail" if won else "Try again", Rect2(94, 416, 292, 57), show_home if won else start_level, true)
+	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
+	var result := caption("Puzzle cleared!" if won else "Out of lives", Rect2(52, 0, 376, 56), 32, PLUM, true)
+	anchor_vertically(result, 0.5, -73.0)
+	var next := action("Back to trail" if won else "Try again", Rect2(94, 0, 292, 57), show_home if won else start_level, true)
+	anchor_vertically(next, 0.5, -4.0)
 	status.text = ""
