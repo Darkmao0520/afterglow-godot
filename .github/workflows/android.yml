@@ -28,7 +28,13 @@ jobs:
           java-version: '17'
       - name: Install Android tools and Godot export template
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.1' 'platforms;android-35' 'platform-tools'
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+            sdkmanager="$RUNNER_TEMP/android-tools/cmdline-tools/bin/sdkmanager"
+          fi
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'build-tools;35.0.1' 'platforms;android-35' 'platform-tools'
           base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
           stem="Godot_v${GODOT_VERSION}-stable"
           curl --fail --location --retry 3 "$base/${stem}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
@@ -57,6 +63,7 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --editor --import --path . --quit
           "$RUNNER_TEMP/godot" --headless --path . --export-debug Android "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose "$RUNNER_TEMP/$APK"
+          "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.darkmao0520.afterglow' versionCode='1' versionName='0.1.0'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
