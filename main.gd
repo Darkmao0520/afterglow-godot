@@ -57,15 +57,18 @@ func caption(value: String, rect: Rect2, font_size: int, color: Color, centered 
 	place(label, rect)
 	return label
 
-func action(value: String, rect: Rect2, callback: Callable, primary := false) -> Button:
+func action(value: String, rect: Rect2, callback: Callable, primary := false, custom_fill := Color.TRANSPARENT, custom_ink := Color.TRANSPARENT) -> Button:
 	var button := Button.new()
 	button.text = value
 	var fill := accent if primary else PANEL
 	var ink := BG if primary else WHITE
+	if custom_fill.a > 0.0:
+		fill = custom_fill
+		ink = custom_ink
 	button.add_theme_font_size_override("font_size", 19)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, ink)
-	button.add_theme_stylebox_override("normal", box(fill, 15, BORDER))
+	button.add_theme_stylebox_override("normal", box(fill, 15, BORDER if custom_fill.a == 0.0 else Color.TRANSPARENT))
 	button.add_theme_stylebox_override("hover", box(fill.lightened(0.12), 15, accent))
 	button.add_theme_stylebox_override("pressed", box(fill.darkened(0.1), 15, accent))
 	button.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 15, MINT))
@@ -73,7 +76,7 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false) ->
 	place(button, rect)
 	return button
 
-func new_page() -> void:
+func new_page(fill := BG) -> void:
 	if is_instance_valid(page):
 		remove_child(page)
 		page.queue_free()
@@ -81,31 +84,62 @@ func new_page() -> void:
 	add_child(page)
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := ColorRect.new()
-	background.color = BG
+	background.color = fill
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func show_home() -> void:
-	new_page()
-	caption("AFTERGLOW", Rect2(32, 31, 225, 48), 21, WHITE)
-	action("Settings", Rect2(345, 32, 103, 46), show_settings)
-	panel(Rect2(32, 108, 416, 230), PANEL, 26, BORDER)
-	caption("↗", Rect2(54, 118, 160, 114), 101, accent)
-	caption("Find a way out", Rect2(57, 224, 355, 48), 35, WHITE)
-	caption("An arrow puzzle about making space.", Rect2(58, 272, 340, 35), 17, MUTED)
+	var cream := Color("#fff3df")
+	var plum := Color("#43284f")
+	new_page(cream)
+	caption("Afterglow", Rect2(30, 31, 252, 61), 36, plum)
+	var rules := action("?", Rect2(330, 38, 52, 49), show_rules, false, Color("#fce0b6"), plum)
+	rules.tooltip_text = "How to play"
+	var settings := action("⚙", Rect2(394, 38, 56, 49), show_settings, false, Color("#eadcf8"), plum)
+	settings.tooltip_text = "Settings"
+	settings.add_theme_font_size_override("font_size", 24)
 
-	panel(Rect2(32, 359, 416, 82), Color("#192c38"), 18, Color("#34535d"))
-	caption("How to play", Rect2(53, 376, 188, 45), 22, MINT)
-	action("Read rules", Rect2(289, 377, 137, 45), show_rules)
+	panel(Rect2(30, 113, 420, 435), plum, 32)
+	var illustration := Control.new()
+	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	illustration.draw.connect(draw_home_art.bind(illustration))
+	place(illustration, Rect2(30, 113, 420, 435))
+	caption("First Light", Rect2(45, 455, 390, 70), 40, cream, true)
 
-	caption("PUZZLE TRAIL", Rect2(32, 499, 290, 34), 16, MUTED)
-	panel(Rect2(32, 549, 416, 106), PANEL, 20, BORDER)
-	panel(Rect2(50, 568, 60, 60), accent, 19)
-	caption("01", Rect2(50, 568, 60, 60), 26, BG, true)
-	caption("First Light", Rect2(128, 565, 270, 37), 26, WHITE)
-	caption("Solved" if cleared else "10 arrows", Rect2(129, 602, 270, 26), 16, MINT if cleared else MUTED)
-	action("Replay Level 1  →" if cleared else "Play Level 1  →", Rect2(32, 693, 416, 70), start_level, true)
+	panel(Rect2(211, 578, 58, 58), accent, 29)
+	caption("✓" if cleared else "1", Rect2(211, 578, 58, 58), 24, plum, true)
+	var play := action("Replay" if cleared else "Play", Rect2(48, 663, 384, 76),
+		start_level, true, Color("#b74236"), Color.WHITE)
+	play.add_theme_font_size_override("font_size", 30)
+
+func draw_home_art(art: Control) -> void:
+	var sun := Vector2(252, 158)
+	art.draw_circle(sun, 119, Color("#60305c"), true, -1.0, true)
+	art.draw_circle(sun, 94, Color("#b94e65"), true, -1.0, true)
+	art.draw_circle(sun, 70, Color("#ed8261"), true, -1.0, true)
+	art.draw_circle(sun, 48, Color("#ffc077"), true, -1.0, true)
+
+	for point: Vector2 in [Vector2(60, 89), Vector2(100, 52), Vector2(350, 65),
+			Vector2(369, 185), Vector2(306, 288), Vector2(59, 287)]:
+		art.draw_circle(point, 3.0, Color("#ffcf9f"), true, -1.0, true)
+
+	draw_home_arrow(art, PackedVector2Array([Vector2(53, 220), Vector2(113, 220),
+		Vector2(113, 116), Vector2(179, 116)]), Color("#cbb1ff"))
+	draw_home_arrow(art, PackedVector2Array([Vector2(85, 277), Vector2(186, 277),
+		Vector2(186, 198), Vector2(327, 198)]), Color("#fff0b0"))
+	draw_home_arrow(art, PackedVector2Array([Vector2(235, 314), Vector2(235, 250),
+		Vector2(348, 250)]), Color("#88f1cb"))
+
+func draw_home_arrow(art: Control, points: PackedVector2Array, color: Color) -> void:
+	art.draw_polyline(points, color, 16.0, true)
+	for point in points:
+		art.draw_circle(point, 8.0, color, true, -1.0, true)
+	var head := points[-1]
+	var heading := (head - points[-2]).normalized()
+	var wing := heading.orthogonal() * 17.0
+	art.draw_colored_polygon(PackedVector2Array([head + heading * 21.0,
+		head - heading * 6.0 + wing, head - heading * 6.0 - wing]), color)
 
 func show_settings() -> void:
 	new_page()
