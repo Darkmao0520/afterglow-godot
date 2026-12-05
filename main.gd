@@ -470,7 +470,9 @@ func start_level() -> void:
 	lighting.show()
 	life = 3
 	finished = false
-	action("←", Rect2(28, 30, 57.5, 52.9), show_home).add_theme_font_size_override("font_size", 23)
+	var back := action("←", Rect2(28, 30, 57.5, 52.9), show_levels)
+	back.tooltip_text = "Levels"
+	back.add_theme_font_size_override("font_size", 23)
 	panel(Rect2(165, 31, 150, 49), CREAM, 22)
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
 	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
