@@ -4,6 +4,7 @@ const Board = preload("res://board.gd")
 const AFTERGLOW = preload("res://afterglow.gdshader")
 const MUSIC = preload("res://audio/afterglow.ogg")
 const ARROW_SOUND = preload("res://audio/arrow.wav")
+const NUNITO = preload("res://fonts/Nunito.ttf")
 const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
@@ -14,6 +15,7 @@ const MUTED = Color("#70556a")
 const LILAC = Color("#eadcf8")
 const MINT = Color("#88f1cb")
 
+var bold_font := FontVariation.new()
 var music_player := AudioStreamPlayer.new()
 var sound_player := AudioStreamPlayer.new()
 var background: ColorRect
@@ -31,6 +33,13 @@ var finished := false
 var accent := LILAC
 
 func _ready() -> void:
+	theme = Theme.new()
+	var body_font := FontVariation.new()
+	body_font.base_font = NUNITO
+	body_font.variation_opentype = {"wght": 500}
+	theme.default_font = body_font
+	bold_font.base_font = NUNITO
+	bold_font.variation_opentype = {"wght": 800}
 	background = ColorRect.new()
 	background.color = CREAM
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,6 +93,8 @@ func caption(value: String, rect: Rect2, font_size: int, color: Color, centered 
 	label.text = value
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", font_size)
+	if font_size >= 24:
+		label.add_theme_font_override("font", bold_font)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if centered:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -98,6 +109,7 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false, cu
 	if custom_fill.a > 0.0:
 		fill = custom_fill
 		ink = custom_ink
+	button.add_theme_font_override("font", bold_font)
 	button.add_theme_font_size_override("font_size", 19)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, ink)
@@ -136,10 +148,6 @@ func new_page(full_height := false) -> void:
 func show_home() -> void:
 	new_page(true)
 	var title := caption("Afterglow", Rect2(30, 0, 420, 88), 64, PLUM, true)
-	var title_font := FontVariation.new()
-	title_font.base_font = title.get_theme_font("font")
-	title_font.variation_embolden = 1.0
-	title.add_theme_font_override("font", title_font)
 	anchor_vertically(title, 0.5, -354.0)
 
 	var artwork := panel(Rect2(30, 0, 420, 435), PLUM, 32)
@@ -311,36 +319,43 @@ func show_settings() -> void:
 	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
-	panel(Rect2(30, 103, 420, 580), Color("#fffbf3"), 26, BORDER)
+	panel(Rect2(26, 103, 428, 604), Color("#fffbf3"), 26, BORDER)
 	setting_toggle("Music", "music", 121, true)
-	setting_toggle("Sound", "sound", 185, true)
-	setting_toggle("Vibration", "vibration", 249, false)
-	panel(Rect2(50, 318, 380, 1), BORDER, 0)
+	setting_toggle("Sound", "sound", 197, true)
+	setting_toggle("Vibration", "vibration", 273, false)
+	panel(Rect2(44, 346, 392, 1), BORDER, 0)
 
-	var language := panel(Rect2(48, 333, 384, 53), LILAC, 15)
+	var language := panel(Rect2(44, 362, 392, 62), LILAC, 16)
 	language.draw.connect(draw_setting_icon.bind(language, "language"))
-	caption("Language", Rect2(99, 333, 180, 53), 20, PLUM)
-	caption("English", Rect2(320, 333, 97, 53), 18, MUTED, true)
-	var restore := action("Restore Purchases", Rect2(48, 396, 384, 49), Callable())
-	restore.disabled = true
-	restore.tooltip_text = "Purchases are unavailable in this preview"
-	var ads := action("Remove Ads", Rect2(48, 454, 384, 49), Callable())
-	ads.disabled = true
-	ads.tooltip_text = "Afterglow currently has no ads"
+	caption("Language", Rect2(112, 362, 180, 62), 24, PLUM)
+	caption("English", Rect2(315, 362, 105, 62), 18, MUTED, true)
+	unavailable_setting("Restore Purchases", "restore", 438, "Purchases are unavailable in this preview")
+	unavailable_setting("Remove Ads", "ads", 514, "Afterglow currently has no ads")
 
-	caption("Interface accent", Rect2(48, 514, 384, 30), 18, MUTED)
-	action("Lilac", Rect2(48, 550, 185, 45), func(): set_accent(LILAC), false,
+	caption("Interface accent", Rect2(44, 593, 392, 30), 19, MUTED)
+	action("Lilac", Rect2(44, 632, 188, 53), func(): set_accent(LILAC), false,
 		LILAC if accent == LILAC else PEACH, PLUM)
-	action("Mint", Rect2(247, 550, 185, 45), func(): set_accent(MINT), false,
+	action("Mint", Rect2(248, 632, 188, 53), func(): set_accent(MINT), false,
 		MINT if accent == MINT else PEACH, PLUM)
-	action("How to play", Rect2(48, 616, 384, 49), show_rules)
 	show_navigation("Settings")
 
-func setting_toggle(label: String, key: String, y: float, default_value: bool) -> void:
-	var row := panel(Rect2(48, y, 384, 55), LILAC, 16)
+func unavailable_setting(label: String, key: String, y: float, message: String) -> void:
+	var row := action(label, Rect2(44, y, 392, 62), Callable())
+	row.disabled = true
+	row.tooltip_text = message
+	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_theme_font_size_override("font_size", 22)
+	row.add_theme_color_override("font_disabled_color", MUTED)
+	var style := box(Color("#eee7ef"), 16)
+	style.content_margin_left = 68.0
+	row.add_theme_stylebox_override("disabled", style)
 	row.draw.connect(draw_setting_icon.bind(row, key))
-	caption(label, Rect2(99, y, 195, 55), 21, PLUM)
-	var toggle := action("", Rect2(321, y + 9, 95, 37), Callable())
+
+func setting_toggle(label: String, key: String, y: float, default_value: bool) -> void:
+	var row := panel(Rect2(44, y, 392, 62), LILAC, 16)
+	row.draw.connect(draw_setting_icon.bind(row, key))
+	caption(label, Rect2(112, y, 195, 62), 24, PLUM)
+	var toggle := action("", Rect2(313, y + 10, 105, 42), Callable())
 	toggle.tooltip_text = label
 	toggle.toggle_mode = true
 	toggle.set_pressed_no_signal(progress.get_value("settings", key, default_value))
@@ -357,8 +372,8 @@ func setting_toggle(label: String, key: String, y: float, default_value: bool) -
 		toggle.queue_redraw()
 	)
 
-func draw_setting_icon(row: Panel, key: String) -> void:
-	var center := Vector2(27, row.size.y / 2.0)
+func draw_setting_icon(row: Control, key: String) -> void:
+	var center := Vector2(31, row.size.y / 2.0)
 	match key:
 		"music":
 			row.draw_circle(center + Vector2(-5, 7), 4.5, PLUM, true, -1.0, true)
@@ -379,13 +394,21 @@ func draw_setting_icon(row: Panel, key: String) -> void:
 			row.draw_line(center - Vector2(10, 0), center + Vector2(10, 0), PLUM, 2.0, true)
 			row.draw_line(center - Vector2(0, 10), center + Vector2(0, 10), PLUM, 2.0, true)
 
+		"restore":
+			row.draw_arc(center, 10.0, -2.5, 1.7, 24, MUTED, 2.7, true)
+			row.draw_colored_polygon(PackedVector2Array([center + Vector2(-10, -6),
+				center + Vector2(-11, 1), center + Vector2(-4, -3)]), MUTED)
+		"ads":
+			row.draw_arc(center, 10.0, 0.0, TAU, 32, MUTED, 2.7, true)
+			row.draw_line(center + Vector2(-7, 7), center + Vector2(7, -7), MUTED, 2.7, true)
+
 func draw_setting_toggle(toggle: Button) -> void:
 	var enabled := toggle.button_pressed
 	var fill := Color("#34745f") if enabled else Color("#70556a")
-	toggle.draw_style_box(box(fill, 19), Rect2(Vector2.ZERO, toggle.size))
-	var knob_x := toggle.size.x - 19.0 if enabled else 19.0
-	toggle.draw_circle(Vector2(knob_x, 18.5), 13.0, Color.WHITE, true, -1.0, true)
-	toggle.draw_string(ThemeDB.fallback_font, Vector2(15 if enabled else 44, 24),
+	toggle.draw_style_box(box(fill, 21), Rect2(Vector2.ZERO, toggle.size))
+	var knob_x := toggle.size.x - 21.0 if enabled else 21.0
+	toggle.draw_circle(Vector2(knob_x, 21.0), 15.0, Color.WHITE, true, -1.0, true)
+	toggle.draw_string(bold_font, Vector2(17 if enabled else 50, 26),
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 func sync_music() -> void:
@@ -400,16 +423,6 @@ func set_accent(color: Color) -> void:
 	progress.set_value("settings", "mint_accent", accent == MINT)
 	progress.save("user://progress.cfg")
 	show_settings()
-
-func show_rules() -> void:
-	new_page()
-	action("← Settings", Rect2(32, 31, 130, 46), show_settings)
-	caption("How to play", Rect2(32, 129, 416, 74), 45, PLUM)
-	caption("01   Tap an arrow to send it away.", Rect2(32, 250, 416, 49), 22, PLUM)
-	caption("02   Its tip needs a clear exit.", Rect2(32, 316, 416, 49), 22, PLUM)
-	caption("03   A blocked move costs a life.", Rect2(32, 382, 416, 49), 22, PLUM)
-	caption("04   Clear arrows to restore light.", Rect2(32, 448, 416, 49), 22, PLUM)
-	action("Play Level %d  →" % (level_index + 1), Rect2(32, 693, 416, 70), start_level, true)
 
 func start_level() -> void:
 	new_page(true)
