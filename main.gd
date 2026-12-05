@@ -163,19 +163,58 @@ func show_home() -> void:
 
 func show_levels() -> void:
 	new_page(true)
-	anchor_vertically(caption("Levels", Rect2(30, 0, 420, 66), 44, PLUM, true), 0.5, -225.0)
+	var back := action("←", Rect2(30, 28, 54, 52), show_home)
+	back.tooltip_text = "Home"
+	back.add_theme_font_size_override("font_size", 26)
+	panel(Rect2(158, 31, 164, 46), Color("#aee8ee"), 23)
+	caption("Levels", Rect2(158, 31, 164, 46), 24, PLUM, true)
+
+	var column_count := 3
+	var row_count := ceili(float(Board.LEVELS.size()) / column_count)
+	var tile_size := Vector2(116, 109)
+	var gap := 14.0
+	panel(Rect2(30, 106, 420, row_count * (tile_size.y + gap) + 34), Color("#fffbf3"), 26, BORDER)
 	for index in range(Board.LEVELS.size()):
-		var unlocked := index == 0 or is_cleared(index - 1)
 		var complete := is_cleared(index)
-		var label := "%d   %s" % [index + 1, LEVEL_NAMES[index]]
-		if complete:
-			label += "   ✓"
-		var fill := MINT if complete else PEACH if index == level_index else LILAC
-		var level := action(label, Rect2(60, 0, 360, 58), open_level.bind(index), false, fill, PLUM)
-		level.disabled = not unlocked
-		level.tooltip_text = "Completed" if complete else "Play" if unlocked else "Locked"
-		anchor_vertically(level, 0.5, -132.0 + index * 74.0)
+		var locked := index > 0 and not is_cleared(index - 1)
+		var current := index == level_index and not complete
+		var fill := MINT if complete else CORAL if current else LILAC
+		var ink := Color.WHITE if current else PLUM
+		var position := Vector2(52, 130) + Vector2(index % column_count, floori(float(index) / column_count)) * (tile_size + Vector2.ONE * gap)
+		var tile := action(str(index + 1), Rect2(position, tile_size), open_level.bind(index),
+			false, fill, ink)
+		tile.disabled = locked
+		tile.tooltip_text = "%s · %s" % [LEVEL_NAMES[index],
+			"Completed" if complete else "Locked" if locked else "Play"]
+		tile.add_theme_font_size_override("font_size", 30)
+		tile.add_theme_color_override("font_disabled_color", MUTED)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var state_fill := fill
+			match state:
+				"hover": state_fill = fill.lightened(0.10)
+				"pressed": state_fill = fill.darkened(0.10)
+				"disabled": state_fill = Color("#e6dfe9")
+			var style := box(state_fill, 19, BORDER if locked else fill.darkened(0.12))
+			style.content_margin_bottom = 34.0
+			style.shadow_color = Color("#43284f26")
+			style.shadow_size = 2
+			style.shadow_offset = Vector2(0, 3)
+			tile.add_theme_stylebox_override(state, style)
+		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink))
 	show_navigation("Levels")
+
+func draw_level_status(tile: Button, complete: bool, locked: bool, ink: Color) -> void:
+	var center := Vector2(tile.size.x / 2.0, tile.size.y - 30.0)
+	if complete:
+		tile.draw_polyline(PackedVector2Array([center + Vector2(-9, 0),
+			center + Vector2(-3, 6), center + Vector2(10, -7)]), PLUM, 3.5, true)
+	elif locked:
+		tile.draw_arc(center + Vector2(0, -3), 5.0, PI, TAU, 16, MUTED, 2.5, true)
+		tile.draw_rect(Rect2(center + Vector2(-7, -3), Vector2(14, 11)), MUTED)
+		tile.draw_circle(center + Vector2(0, 2), 1.5, Color("#e6dfe9"), true, -1.0, true)
+	else:
+		tile.draw_colored_polygon(PackedVector2Array([center + Vector2(-5, -8),
+			center + Vector2(8, 0), center + Vector2(-5, 8)]), ink)
 
 func show_navigation(current_tab: String) -> void:
 	var tray := panel(Rect2(24, 0, 432, 80), Color("#fffbf3"), 27, BORDER)
