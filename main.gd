@@ -2,6 +2,8 @@ extends Control
 
 const Board = preload("res://board.gd")
 const AFTERGLOW = preload("res://afterglow.gdshader")
+const MUSIC = preload("res://audio/afterglow.ogg")
+const ARROW_SOUND = preload("res://audio/arrow.wav")
 const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
@@ -12,6 +14,8 @@ const MUTED = Color("#70556a")
 const LILAC = Color("#eadcf8")
 const MINT = Color("#88f1cb")
 
+var music_player := AudioStreamPlayer.new()
+var sound_player := AudioStreamPlayer.new()
 var background: ColorRect
 var atmosphere := ShaderMaterial.new()
 var light_tween: Tween
@@ -36,6 +40,15 @@ func _ready() -> void:
 	background.resized.connect(update_atmosphere_size)
 	update_atmosphere_size()
 	progress.load("user://progress.cfg")
+	accent = MINT if progress.get_value("settings", "mint_accent", false) else LILAC
+	music_player.stream = MUSIC.duplicate()
+	music_player.stream.loop = true
+	music_player.volume_db = -17.0
+	add_child(music_player)
+	sound_player.stream = ARROW_SOUND
+	sound_player.volume_db = -10.0
+	add_child(sound_player)
+	sync_music()
 	while level_index + 1 < Board.LEVELS.size() and is_cleared(level_index):
 		level_index += 1
 	show_home()
@@ -92,7 +105,8 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false, cu
 	button.add_theme_stylebox_override("hover", box(fill.lightened(0.12), 15, accent))
 	button.add_theme_stylebox_override("pressed", box(fill.darkened(0.1), 15, accent))
 	button.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 15, PLUM))
-	button.pressed.connect(callback)
+	if callback.is_valid():
+		button.pressed.connect(callback)
 	place(button, rect)
 	return button
 
@@ -121,10 +135,6 @@ func new_page(full_height := false) -> void:
 
 func show_home() -> void:
 	new_page(true)
-	var rules := action("?", Rect2(396, 28, 54, 52), show_rules, false, PEACH, PLUM)
-	rules.tooltip_text = "How to play"
-	rules.add_theme_font_size_override("font_size", 24)
-
 	var title := caption("Afterglow", Rect2(30, 0, 420, 88), 64, PLUM, true)
 	var title_font := FontVariation.new()
 	title_font.base_font = title.get_theme_font("font")
@@ -295,20 +305,105 @@ func draw_home_arrow(art: Control, points: PackedVector2Array, color: Color) -> 
 
 func show_settings() -> void:
 	new_page(true)
-	caption("Settings", Rect2(32, 144, 416, 74), 47, PLUM)
-	caption("Interface accent", Rect2(32, 250, 416, 38), 22, MUTED)
-	action("Lilac", Rect2(32, 308, 192, 55), func(): set_accent(LILAC), false, LILAC if accent == LILAC else PEACH, PLUM)
-	action("Mint", Rect2(256, 308, 192, 55), func(): set_accent(MINT), false, MINT if accent == MINT else PEACH, PLUM)
+	var back := action("←", Rect2(30, 28, 54, 52), show_home)
+	back.tooltip_text = "Home"
+	back.add_theme_font_size_override("font_size", 26)
+	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
+	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
+	panel(Rect2(30, 103, 420, 580), Color("#fffbf3"), 26, BORDER)
+	setting_toggle("Music", "music", 121, true)
+	setting_toggle("Sound", "sound", 185, true)
+	setting_toggle("Vibration", "vibration", 249, false)
+	panel(Rect2(50, 318, 380, 1), BORDER, 0)
+
+	var language := panel(Rect2(48, 333, 384, 53), LILAC, 15)
+	language.draw.connect(draw_setting_icon.bind(language, "language"))
+	caption("Language", Rect2(99, 333, 180, 53), 20, PLUM)
+	caption("English", Rect2(320, 333, 97, 53), 18, MUTED, true)
+	var restore := action("Restore Purchases", Rect2(48, 396, 384, 49), Callable())
+	restore.disabled = true
+	restore.tooltip_text = "Purchases are unavailable in this preview"
+	var ads := action("Remove Ads", Rect2(48, 454, 384, 49), Callable())
+	ads.disabled = true
+	ads.tooltip_text = "Afterglow currently has no ads"
+
+	caption("Interface accent", Rect2(48, 514, 384, 30), 18, MUTED)
+	action("Lilac", Rect2(48, 550, 185, 45), func(): set_accent(LILAC), false,
+		LILAC if accent == LILAC else PEACH, PLUM)
+	action("Mint", Rect2(247, 550, 185, 45), func(): set_accent(MINT), false,
+		MINT if accent == MINT else PEACH, PLUM)
+	action("How to play", Rect2(48, 616, 384, 49), show_rules)
 	show_navigation("Settings")
+
+func setting_toggle(label: String, key: String, y: float, default_value: bool) -> void:
+	var row := panel(Rect2(48, y, 384, 55), LILAC, 16)
+	row.draw.connect(draw_setting_icon.bind(row, key))
+	caption(label, Rect2(99, y, 195, 55), 21, PLUM)
+	var toggle := action("", Rect2(321, y + 9, 95, 37), Callable())
+	toggle.tooltip_text = label
+	toggle.toggle_mode = true
+	toggle.set_pressed_no_signal(progress.get_value("settings", key, default_value))
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		toggle.add_theme_stylebox_override(state, box(Color.TRANSPARENT, 18))
+	toggle.draw.connect(draw_setting_toggle.bind(toggle))
+	toggle.toggled.connect(func(enabled: bool):
+		progress.set_value("settings", key, enabled)
+		progress.save("user://progress.cfg")
+		if key == "music":
+			sync_music()
+		elif key == "vibration" and enabled:
+			Input.vibrate_handheld(35)
+		toggle.queue_redraw()
+	)
+
+func draw_setting_icon(row: Panel, key: String) -> void:
+	var center := Vector2(27, row.size.y / 2.0)
+	match key:
+		"music":
+			row.draw_circle(center + Vector2(-5, 7), 4.5, PLUM, true, -1.0, true)
+			row.draw_polyline(PackedVector2Array([center + Vector2(-1, 6),
+				center + Vector2(-1, -10), center + Vector2(9, -7)]), PLUM, 3.0, true)
+		"sound":
+			row.draw_colored_polygon(PackedVector2Array([center + Vector2(-11, -4),
+				center + Vector2(-6, -4), center + Vector2(0, -9), center + Vector2(0, 9),
+				center + Vector2(-6, 4), center + Vector2(-11, 4)]), PLUM)
+			row.draw_arc(center, 7.0, -0.85, 0.85, 12, PLUM, 2.0, true)
+			row.draw_arc(center, 11.0, -0.9, 0.9, 12, PLUM, 2.0, true)
+		"vibration":
+			row.draw_rect(Rect2(center - Vector2(6, 10), Vector2(12, 20)), PLUM, false, 2.0)
+			row.draw_line(center + Vector2(-11, -4), center + Vector2(-11, 4), PLUM, 2.5, true)
+			row.draw_line(center + Vector2(11, -4), center + Vector2(11, 4), PLUM, 2.5, true)
+		"language":
+			row.draw_arc(center, 10.0, 0.0, TAU, 32, PLUM, 2.0, true)
+			row.draw_line(center - Vector2(10, 0), center + Vector2(10, 0), PLUM, 2.0, true)
+			row.draw_line(center - Vector2(0, 10), center + Vector2(0, 10), PLUM, 2.0, true)
+
+func draw_setting_toggle(toggle: Button) -> void:
+	var enabled := toggle.button_pressed
+	var fill := Color("#34745f") if enabled else Color("#70556a")
+	toggle.draw_style_box(box(fill, 19), Rect2(Vector2.ZERO, toggle.size))
+	var knob_x := toggle.size.x - 19.0 if enabled else 19.0
+	toggle.draw_circle(Vector2(knob_x, 18.5), 13.0, Color.WHITE, true, -1.0, true)
+	toggle.draw_string(ThemeDB.fallback_font, Vector2(15 if enabled else 44, 24),
+		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+func sync_music() -> void:
+	if progress.get_value("settings", "music", true):
+		if not music_player.playing:
+			music_player.play()
+	else:
+		music_player.stop()
 
 func set_accent(color: Color) -> void:
 	accent = color
+	progress.set_value("settings", "mint_accent", accent == MINT)
+	progress.save("user://progress.cfg")
 	show_settings()
 
 func show_rules() -> void:
 	new_page()
-	action("← Home", Rect2(32, 31, 108, 46), show_home)
+	action("← Settings", Rect2(32, 31, 130, 46), show_settings)
 	caption("How to play", Rect2(32, 129, 416, 74), 45, PLUM)
 	caption("01   Tap an arrow to send it away.", Rect2(32, 250, 416, 49), 22, PLUM)
 	caption("02   Its tip needs a clear exit.", Rect2(32, 316, 416, 49), 22, PLUM)
@@ -361,8 +456,13 @@ func choose_path(index: int) -> void:
 	var current := board
 	var valid: bool = board.can_exit(index)
 	status.text = "" if valid else "Blocked"
+	if progress.get_value("settings", "sound", true):
+		sound_player.pitch_scale = 1.15 if valid else 0.65
+		sound_player.play()
 	if not valid:
 		life -= 1
+		if progress.get_value("settings", "vibration", false):
+			Input.vibrate_handheld(65)
 	await current.animate_path(index, not valid)
 	if not is_instance_valid(current) or current.get_parent() != page:
 		return
