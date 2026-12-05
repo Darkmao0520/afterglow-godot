@@ -1,6 +1,7 @@
 extends Control
 
 const Board = preload("res://board.gd")
+const LEVEL_NAMES = ["First Light", "Sunset Bend"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -16,7 +17,8 @@ var status: Label
 var hearts: Label
 var hint: Button
 var life := 3
-var cleared := false
+var level_index := 0
+var progress := ConfigFile.new()
 var finished := false
 var accent := LILAC
 
@@ -26,10 +28,13 @@ func _ready() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var save := ConfigFile.new()
-	if save.load("user://progress.cfg") == OK:
-		cleared = save.get_value("progress", "level_1", false)
+	progress.load("user://progress.cfg")
+	if is_cleared(0):
+		level_index = 1
 	show_home()
+
+func is_cleared(index: int) -> bool:
+	return progress.get_value("progress", "level_%d" % (index + 1), false)
 
 func box(fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -123,17 +128,27 @@ func show_home() -> void:
 	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	artwork.add_child(illustration)
 	illustration.draw.connect(draw_home_art.bind(illustration))
-	var stage_name := caption("First Light", Rect2(15, 342, 390, 70), 40, CREAM, true)
+	var stage_name := caption(LEVEL_NAMES[level_index], Rect2(15, 342, 390, 70), 40, CREAM, true)
 	stage_name.reparent(artwork, false)
+
+	if is_cleared(0):
+		var other := 1 - level_index
+		var switch_level := action(str(other + 1), Rect2(283, 0, 50, 50), func(): select_level(other))
+		switch_level.tooltip_text = "Select Level %d" % (other + 1)
+		anchor_vertically(switch_level, 1.0, -168.0)
 
 	var badge := panel(Rect2(211, 0, 58, 58), accent, 29)
 	anchor_vertically(badge, 1.0, -172.0)
-	var level := caption("✓" if cleared else "1", Rect2(211, 0, 58, 58), 24, PLUM, true)
+	var level := caption("✓" if is_cleared(level_index) else str(level_index + 1), Rect2(211, 0, 58, 58), 24, PLUM, true)
 	anchor_vertically(level, 1.0, -172.0)
 	var play := action("▶", Rect2(48, 0, 384, 76), start_level, true)
-	play.tooltip_text = "Replay Level 1" if cleared else "Play Level 1"
+	play.tooltip_text = ("Replay Level %d" if is_cleared(level_index) else "Play Level %d") % (level_index + 1)
 	play.add_theme_font_size_override("font_size", 30)
 	anchor_vertically(play, 1.0, -100.0)
+
+func select_level(index: int) -> void:
+	level_index = index
+	show_home()
 
 func draw_home_art(art: Control) -> void:
 	var sun := Vector2(252, 158)
@@ -183,14 +198,14 @@ func show_rules() -> void:
 	caption("02   Its tip needs a clear exit.", Rect2(32, 316, 416, 49), 22, PLUM)
 	caption("03   A blocked move costs a life.", Rect2(32, 382, 416, 49), 22, PLUM)
 	caption("04   Clear every arrow to win.", Rect2(32, 448, 416, 49), 22, PLUM)
-	action("Play Level 1  →", Rect2(32, 693, 416, 70), start_level, true)
+	action("Play Level %d  →" % (level_index + 1), Rect2(32, 693, 416, 70), start_level, true)
 
 func start_level() -> void:
 	new_page(true)
 	life = 3
 	finished = false
 	action("←", Rect2(32, 33, 50, 46), show_home)
-	caption("Level 1", Rect2(129, 29, 222, 55), 25, CORAL, true)
+	caption("Level %d" % (level_index + 1), Rect2(129, 29, 222, 55), 25, CORAL, true)
 	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
 	panel(Rect2(32, 100, 416, 1), BORDER, 0)
 	hearts = caption("", Rect2(32, 117, 220, 44), 27, CORAL)
@@ -198,6 +213,8 @@ func start_level() -> void:
 	hint.tooltip_text = "Hint"
 
 	board = Board.new()
+	if level_index == 1:
+		board.paths = Board.LEVEL_TWO
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
 	anchor_vertically(board, 0.5, -216.0)
@@ -234,10 +251,8 @@ func choose_path(index: int) -> void:
 		return
 	update_hud()
 	if board.active.is_empty():
-		cleared = true
-		var save := ConfigFile.new()
-		save.set_value("progress", "level_1", true)
-		save.save("user://progress.cfg")
+		progress.set_value("progress", "level_%d" % (level_index + 1), true)
+		progress.save("user://progress.cfg")
 		end_level(true)
 	elif life == 0:
 		end_level(false)
@@ -248,6 +263,13 @@ func end_level(won: bool) -> void:
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
 	var result := caption("Puzzle cleared!" if won else "Out of lives", Rect2(52, 0, 376, 56), 32, PLUM, true)
 	anchor_vertically(result, 0.5, -73.0)
-	var next := action("Back to trail" if won else "Try again", Rect2(94, 0, 292, 57), show_home if won else start_level, true)
+	var next_label := "Back to trail" if won else "Try again"
+	var next_action := show_home if won else start_level
+	if won and level_index == 0:
+		next_label = "Level 2  →"
+		next_action = func():
+			level_index = 1
+			start_level()
+	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
 	anchor_vertically(next, 0.5, -4.0)
 	status.text = ""

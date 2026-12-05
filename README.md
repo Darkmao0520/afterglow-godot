@@ -1,6 +1,6 @@
 # Afterglow
 
-Afterglow is a portrait arrow puzzle built with Godot 4. Level 1, First Light, starts with ten paths on a seven-by-seven grid.
+Afterglow is a portrait arrow puzzle built with Godot 4. Clear First Light to unlock Sunset Bend, an eleven-arrow puzzle.
 
 **[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v0.1.4-android/afterglow-android-v0.1.4.apk)**
 
@@ -10,7 +10,7 @@ Afterglow is a portrait arrow puzzle built with Godot 4. Level 1, First Light, s
 2. In the Project Manager, import `project.godot`.
 3. Press F6 if opening the main scene directly, or F5 to run the project.
 
-Tap or click an arrow to send it in the direction of its tip. If another path blocks its exit, you lose a life. Clear the board within three lives. A hint highlights an arrow you can safely remove. The game saves Level 1 completion locally.
+Tap or click an arrow to send it in the direction of its tip. If another path blocks its exit, you lose a life. Clear the board within three lives. A hint highlights an arrow you can safely remove. The game saves completion for both levels locally.
 
 ## Source
 

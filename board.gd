@@ -22,6 +22,22 @@ const LEVEL = [
 	[Vector2i(6, 4), Vector2i(6, 6), Vector2i(4, 6), Vector2i(4, 5)]
 ]
 
+const LEVEL_TWO = [
+	[Vector2i(0, 2), Vector2i(0, 0), Vector2i(3, 0)],
+	[Vector2i(5, 0), Vector2i(6, 0), Vector2i(6, 2)],
+	[Vector2i(1, 1), Vector2i(3, 1), Vector2i(3, 2)],
+	[Vector2i(5, 2), Vector2i(4, 2), Vector2i(4, 1)],
+	[Vector2i(1, 2), Vector2i(1, 3), Vector2i(0, 3)],
+	[Vector2i(2, 2), Vector2i(2, 3), Vector2i(4, 3)],
+	[Vector2i(5, 1), Vector2i(5, 4), Vector2i(3, 4)],
+	[Vector2i(6, 4), Vector2i(6, 6)],
+	[Vector2i(2, 4), Vector2i(2, 6), Vector2i(0, 6)],
+	[Vector2i(0, 4), Vector2i(0, 5), Vector2i(1, 5)],
+	[Vector2i(3, 6), Vector2i(3, 5), Vector2i(5, 5)]
+]
+
+var paths: Array = LEVEL
+
 var active: Array[int] = []
 var highlighted := -1
 var moving := -1
@@ -32,19 +48,19 @@ var animation: Tween
 func reset() -> void:
 	if animation and animation.is_running():
 		animation.kill()
-	active.assign(range(LEVEL.size()))
+	active.assign(range(paths.size()))
 	highlighted = -1
 	moving = -1
 	queue_redraw()
 
 func direction(index: int) -> Vector2i:
-	var path: Array = LEVEL[index]
+	var path: Array = paths[index]
 	return (path[-1] - path[-2]).sign()
 
 func occupied() -> Dictionary:
 	var cells := {}
 	for index in active:
-		var path: Array = LEVEL[index]
+		var path: Array = paths[index]
 		for segment in range(1, path.size()):
 			var cell: Vector2i = path[segment - 1]
 			var end: Vector2i = path[segment]
@@ -57,7 +73,7 @@ func occupied() -> Dictionary:
 
 func can_exit(index: int) -> bool:
 	var step := direction(index)
-	var cell: Vector2i = LEVEL[index][-1] + step
+	var cell: Vector2i = paths[index][-1] + step
 	var cells := occupied()
 	while Rect2i(0, 0, 7, 7).has_point(cell):
 		if cells.has(cell):
@@ -74,7 +90,7 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	if is_blocked:
 		animation.tween_method(_update_motion, 0.0, 1.0, 0.28)
 	else:
-		var path: Array = LEVEL[index]
+		var path: Array = paths[index]
 		var length := 0.0
 		for i in range(1, path.size()):
 			length += _point(path[i - 1]).distance_to(_point(path[i]))
@@ -104,7 +120,7 @@ func _gui_input(event: InputEvent) -> void:
 	var closest := SPACING * 0.4
 	var selected := -1
 	for index in active:
-		var path: Array = LEVEL[index]
+		var path: Array = paths[index]
 		for segment in range(1, path.size()):
 			var a := _point(path[segment - 1])
 			var b := _point(path[segment])
@@ -137,7 +153,7 @@ func _draw_path(index: int) -> void:
 			color = Color("#b74236")
 			offset = heading * sin(motion * PI) * 10.0
 	var points := PackedVector2Array()
-	for cell in LEVEL[index]:
+	for cell in paths[index]:
 		points.append(_point(cell) + offset)
 	if index == moving and not blocked and motion > 0.0:
 		points = _slither_points(points, heading, motion)
