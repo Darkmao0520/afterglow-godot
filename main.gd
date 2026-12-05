@@ -26,6 +26,8 @@ var light_tween: Tween
 var page: Control
 var board: Control
 var hearts: Label
+var level_timer: Timer
+var clock_label: Label
 var hint: Button
 var life := 3
 var level_index := 0
@@ -76,11 +78,13 @@ func update_atmosphere_size() -> void:
 		layout_board()
 
 func layout_board() -> void:
-	var width := minf(lighting.size.y * 0.70, lighting.size.x - 16.0)
-	var height := minf(width * 1.40, lighting.size.y - 260.0)
-	board.size = Vector2(width, height)
-	board.position.x = (page.size.x - width) / 2.0
-	anchor_vertically(board, 0.5, -height / 2.0)
+	var max_width := lighting.size.x - 16.0
+	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
+	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
+	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
+	board.size = spans * step + Vector2.ONE * 32.0
+	board.position.x = (page.size.x - board.size.x) / 2.0
+	anchor_vertically(board, 0.5, -board.size.y / 2.0)
 	board.update_grid_geometry()
 	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
 
@@ -150,6 +154,11 @@ func center_panel_contents(container: Panel) -> void:
 		anchor_vertically(child, 0.5, child.position.y - center_y)
 
 func new_page(full_height := false) -> void:
+	set_process(false)
+	if is_instance_valid(level_timer):
+		level_timer.stop()
+	level_timer = null
+	clock_label = null
 	if light_tween and light_tween.is_running():
 		light_tween.kill()
 	lighting.hide()
@@ -217,9 +226,9 @@ func show_levels(page_index := -1) -> void:
 		var tile := action(str(index + 1), Rect2(position, tile_size), open_level.bind(index),
 			false, fill, ink)
 		tile.disabled = locked
-		var edge := int(levels[index]["size"])
-		var shape := str(levels[index]["shape"]).capitalize()
-		tile.tooltip_text = "%s · %s · %d×%d · %s" % [difficulty(index + 1), shape, edge, edge,
+		var level: Dictionary = levels[index]
+		tile.tooltip_text = "%s · %d×%d · %s" % [difficulty(index + 1),
+			int(level["width"]), int(level["height"]),
 			"Completed" if complete else "Locked" if locked else "Play"]
 		tile.add_theme_font_size_override("font_size", 30)
 		tile.add_theme_color_override("font_disabled_color", MUTED)
@@ -468,12 +477,12 @@ func start_level() -> void:
 
 	board = Board.new()
 	board.clip_contents = true
-	page.add_child(board)
+	place(board, Rect2(24, 0, 432, 432))
 	page.move_child(board, 0)
+	board.configure(levels[level_index])
 	layout_board()
 	board.path_selected.connect(choose_path)
-	board.configure(levels[level_index])
-	if board.grid_size >= 13:
+	if maxi(board.grid_dimensions.x, board.grid_dimensions.y) >= 13:
 		var zoom_button := action("+", Rect2(331, 100, 50, 46), Callable())
 		zoom_button.tooltip_text = "Zoom in, then drag to pan"
 		zoom_button.pressed.connect(func():
@@ -487,6 +496,30 @@ func start_level() -> void:
 		anchor_vertically(tip, 1.0, -60.0)
 
 	update_hud()
+	var seconds := int(levels[level_index]["seconds"])
+	if seconds > 0:
+		start_clock(seconds)
+
+func start_clock(seconds: int) -> void:
+	panel(Rect2(178, 101, 124, 44), CREAM, 19)
+	clock_label = caption("", Rect2(178, 101, 124, 44), 25, PLUM, true)
+	level_timer = Timer.new()
+	level_timer.one_shot = true
+	page.add_child(level_timer)
+	level_timer.timeout.connect(func():
+		_process(0.0)
+		end_level(false, "Time’s up!")
+	)
+	level_timer.start(seconds)
+	_process(0.0)
+	set_process(true)
+
+func _process(_delta: float) -> void:
+	var seconds := ceili(level_timer.time_left)
+	var text := "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+	if clock_label.text != text:
+		clock_label.text = text
+		clock_label.add_theme_color_override("font_color", CORAL if seconds <= 30 else PLUM)
 
 func update_hud() -> void:
 	hearts.text = "♥ ".repeat(life) + "♡ ".repeat(3 - life)
@@ -527,11 +560,14 @@ func choose_path(index: int) -> void:
 		progress.save("user://progress.cfg")
 		end_level(true)
 
-func end_level(won: bool) -> void:
+func end_level(won: bool, loss_message := "Out of lives") -> void:
 	finished = true
+	if is_instance_valid(level_timer):
+		level_timer.stop()
+		set_process(false)
 	hint.disabled = true
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
-	var result := caption("Light restored!" if won else "Out of lives", Rect2(52, 0, 376, 56), 32, PLUM, true)
+	var result := caption("Light restored!" if won else loss_message, Rect2(52, 0, 376, 56), 32, PLUM, true)
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level

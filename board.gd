@@ -6,10 +6,7 @@ const INK = Color("#ffe5ac")
 const SLITHER_SPEED = 960.0
 
 var paths: Array = []
-var grid_size := 2
-var playable_cells: Dictionary = {}
-var has_silhouette := false
-var outline_segments := PackedVector2Array()
+var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
 var spacing: float
@@ -28,15 +25,8 @@ var splashes: Array[Dictionary] = []
 
 func configure(level: Dictionary) -> void:
 	paths.clear()
-	playable_cells.clear()
 	crystal_for_arrow.clear()
-	grid_size = int(level["size"])
-	var mask: Array = level.get("mask", [])
-	has_silhouette = not mask.is_empty()
-	for y in range(grid_size):
-		for x in range(grid_size):
-			if not has_silhouette or mask[y][x] == "#":
-				playable_cells[Vector2i(x, y)] = true
+	grid_dimensions = Vector2i(int(level["width"]), int(level["height"]))
 	for point in level["obstacles"]:
 		crystal_for_arrow[int(point[2])] = Vector2i(int(point[0]), int(point[1]))
 	for route in level["paths"]:
@@ -48,26 +38,10 @@ func configure(level: Dictionary) -> void:
 	reset()
 
 func update_grid_geometry() -> void:
-	cell_spacing = (size - Vector2.ONE * 32.0) / (grid_size - 1)
+	cell_spacing = (size - Vector2.ONE * 32.0) / (Vector2(grid_dimensions) - Vector2.ONE)
 	spacing = minf(cell_spacing.x, cell_spacing.y)
 	origin = Vector2.ONE * 16.0
-	update_outline()
 	set_pan(pan)
-
-func update_outline() -> void:
-	outline_segments.clear()
-	if not has_silhouette:
-		return
-	var half_cell := cell_spacing / 2.0
-	var margin := Vector2.ONE * 3.0
-	for cell: Vector2i in playable_cells:
-		for side: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]:
-			if playable_cells.has(cell + side):
-				continue
-			var center := _point(cell) + Vector2(side) * half_cell
-			var tangent := Vector2(-side.y, side.x) * half_cell
-			outline_segments.append((center - tangent).clamp(margin, size - margin))
-			outline_segments.append((center + tangent).clamp(margin, size - margin))
 
 func reset() -> void:
 	for state in animations.values():
@@ -119,7 +93,7 @@ func find_hint() -> int:
 func has_clear_exit(index: int, cells: Dictionary) -> bool:
 	var step := direction(index)
 	var cell: Vector2i = paths[index][-1] + step
-	while Rect2i(0, 0, grid_size, grid_size).has_point(cell):
+	while Rect2i(Vector2i.ZERO, grid_dimensions).has_point(cell):
 		if cells.has(cell):
 			return false
 		cell += step
@@ -186,7 +160,7 @@ func _update_motion(value: float, index: int) -> void:
 	queue_redraw()
 
 func toggle_zoom() -> void:
-	zoom = maxf(2.5, float(grid_size) / 12.0) if zoom == 1.0 else 1.0
+	zoom = maxf(2.5, float(maxi(grid_dimensions.x, grid_dimensions.y)) / 12.0) if zoom == 1.0 else 1.0
 	pan = Vector2.ZERO
 	queue_redraw()
 
@@ -279,8 +253,6 @@ func _point(cell: Vector2i) -> Vector2:
 
 func _draw() -> void:
 	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
-	if not outline_segments.is_empty():
-		draw_multiline(outline_segments, Color("#dbc3ff66"), 1.4, true)
 	for cell: Vector2i in obstacles:
 		var point := _point(cell)
 		var radius := spacing * 0.32
