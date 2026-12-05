@@ -72,6 +72,18 @@ func _ready() -> void:
 
 func update_atmosphere_size() -> void:
 	atmosphere.set_shader_parameter("viewport_size", lighting.size)
+	if is_instance_valid(board) and board.get_parent() == page:
+		layout_board()
+
+func layout_board() -> void:
+	var edge := minf(lighting.size.y * 0.70, lighting.size.x - 16.0)
+	# Keep the centered board below the top controls even on wider screens.
+	edge = minf(edge, lighting.size.y - 344.0)
+	board.size = Vector2.ONE * edge
+	board.position.x = (page.size.x - edge) / 2.0
+	anchor_vertically(board, 0.5, -edge / 2.0)
+	board.update_grid_geometry()
+	atmosphere.set_shader_parameter("board_half_size", edge / 2.0)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
@@ -446,8 +458,8 @@ func start_level() -> void:
 
 	board = Board.new()
 	board.clip_contents = true
-	place(board, Rect2(24, 0, 432, 432))
-	anchor_vertically(board, 0.5, -216.0)
+	page.add_child(board)
+	layout_board()
 	board.path_selected.connect(choose_path)
 	board.configure(levels[level_index])
 	if board.grid_size >= 13:
@@ -461,7 +473,7 @@ func start_level() -> void:
 		var tip := caption("Clear marked arrows to break crystals.", Rect2(24, 0, 432, 35), 18, CREAM, true)
 		tip.add_theme_color_override("font_outline_color", PLUM)
 		tip.add_theme_constant_override("outline_size", 4)
-		anchor_vertically(tip, 0.5, 234.0)
+		anchor_vertically(tip, 1.0, -60.0)
 
 	update_hud()
 

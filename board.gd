@@ -3,7 +3,6 @@ extends Control
 signal path_selected(index: int)
 
 const INK = Color("#ffe5ac")
-const GRID = Color("#f0bc8959")
 const SLITHER_SPEED = 960.0
 
 var paths: Array = []
@@ -34,8 +33,7 @@ func configure(level: Dictionary) -> void:
 	playable_cells.clear()
 	crystal_for_arrow.clear()
 	grid_size = int(level["size"])
-	spacing = minf(100.0, 360.0 / (grid_size - 1))
-	origin = (size - Vector2.ONE * spacing * (grid_size - 1)) / 2.0
+	update_grid_geometry()
 	var shape: String = level["shape"]
 	for y in range(grid_size):
 		for x in range(grid_size):
@@ -60,6 +58,11 @@ func configure(level: Dictionary) -> void:
 			path.append(Vector2i(int(point[0]), int(point[1])))
 		paths.append(path)
 	reset()
+
+func update_grid_geometry() -> void:
+	spacing = (size.x - 32.0) / (grid_size - 1)
+	origin = (size - Vector2.ONE * spacing * (grid_size - 1)) / 2.0
+	set_pan(pan)
 
 func reset() -> void:
 	if animation and animation.is_running():
@@ -216,8 +219,6 @@ func _point(cell: Vector2i) -> Vector2:
 
 func _draw() -> void:
 	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
-	for cell: Vector2i in playable_cells:
-		draw_circle(_point(cell), minf(2.5, spacing * 0.13), GRID, true, -1.0, true)
 	for cell: Vector2i in obstacles:
 		var point := _point(cell)
 		var radius := spacing * 0.32
