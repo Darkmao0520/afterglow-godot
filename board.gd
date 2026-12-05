@@ -4,8 +4,10 @@ signal path_selected(index: int)
 
 const INK = Color("#ffe5ac")
 const SLITHER_SPEED = 960.0
+const ACCENT_COLORS = [Color("#7bdcff"), Color("#ffaaee"), Color("#c8acff"), Color("#ffa980")]
 
 var paths: Array = []
+var arrow_colors: Dictionary = {}
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
@@ -34,6 +36,15 @@ func configure(level: Dictionary) -> void:
 		for point in route:
 			path.append(Vector2i(int(point[0]), int(point[1])))
 		paths.append(path)
+	arrow_colors.clear()
+	var accent_count := mini(int(level.get("random_color_arrows", 0)), paths.size())
+	if accent_count > 0:
+		var indices: Array = range(paths.size())
+		indices.shuffle()
+		var palette := ACCENT_COLORS.duplicate()
+		palette.shuffle()
+		for i in range(mini(accent_count, palette.size())):
+			arrow_colors[indices[i]] = palette[i]
 	update_grid_geometry()
 	reset()
 
@@ -290,12 +301,12 @@ func draw_light_splash(pulse_origin: Vector2, pulse_heading: Vector2, progress: 
 				Color(gold, fade * 0.72), 1.6, true)
 
 func _draw_path(index: int) -> void:
-	var color := INK
+	var color: Color = arrow_colors.get(index, INK)
 	var offset := Vector2.ZERO
 	var heading := Vector2(direction(index))
 	if index == highlighted:
 		var strength := 1.0 - smoothstep(0.25, 1.0, hint_progress)
-		color = INK.lerp(Color("#88f1cb"), strength)
+		color = color.lerp(Color("#88f1cb"), strength)
 		var wiggle := sin(hint_progress * TAU * 4.0) * strength * minf(5.0, spacing * 0.24)
 		offset = heading.orthogonal() * wiggle
 	var state: Dictionary = animations.get(index, {})

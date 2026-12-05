@@ -2,7 +2,7 @@
 
 Afterglow is a portrait arrow puzzle built with Godot 4. Follow 100 puzzles from a 7×7 starter board to 44×58 nightmare boards to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.8-android/afterglow-android-v1.0.8.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.9-android/afterglow-android-v1.0.9.apk)**
 
 ## Run locally
 
@@ -14,15 +14,18 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 ## Campaign
 
-Level 1 starts with 10 bent arrows, three clear exits, and three hearts, with no countdown. Level 2 uses an 8×8 board with 13 arrows, three starting exits, and a 3:45 clock. Levels 3 and 4 use fully covered square boards with winding arrow paths. A clock runs until the board clears, time expires, or you leave the puzzle. Restarting restores the full time and all three hearts.
+Level 1 starts with 10 bent arrows, three clear exits, and three hearts, with no countdown. Level 2 uses a 10×10 board with 12 arrows, two starting exits, and a 3:45 clock. Levels 3–5 use fully covered square boards with winding arrow paths. Level 5 gives two randomly selected arrows distinct colors each attempt. A clock runs until the board clears, time expires, or you leave the puzzle. Restarting restores the full time and all three hearts.
 
 From Level 2 onward, every third level is square unless it is a multiple of ten. Every tenth level is a larger rectangular board, from 35×49 at Level 10 to 44×58 at Level 100. Arrow counts and time limits vary within each band to match the board.
 
 | Levels | Width × height | Arrows | Free at start | Clock |
 | --- | --- | ---: | ---: | --- |
-| 1 | 7×7 | 10 | 3 | 9×9 | 15 | 6 | 4:38 |
-| 4 | 10×10 | 20 | 6 | 5:31 |
-| 5–10 | 17–25 × 23–45, plus 35×49 at Level 10 | 96–162 | 5–9 | 6:24–10:50 |
+| 1 | 7×7 | 10 | 3 | None |
+| 2 | 10×10 | 12 | 2 | 3:45 |
+| 3 | 12×12 | 18 | 5 | 4:38 |
+| 4 | 18×18 | 24 | 4 | 5:31 |
+| 5 | 20×20 | 30 | 4 | 6:24 |
+| 6–10 | 20–25 × 23–45, plus 35×49 at Level 10 | 109–162 | 5–9 | 7:18–10:50 |
 | 11–25 | 25–36 × 25–50 | 68–171 | 3–10 | 4:35–11:25 |
 | 26–50 | 27–39 × 27–53 | 87–196 | 2–11 | 5:50–13:05 |
 | 51–75 | 31–41 × 31–55 | 97–212 | 4–12 | 6:30–14:10 |
@@ -38,7 +41,7 @@ You can tap other arrows while a move animates. An arrow frees its lane once it 
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.8-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.9-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
