@@ -29,6 +29,7 @@ var blocked := false
 var animation: Tween
 var pulse: Tween
 var pulse_origin := Vector2.ZERO
+var pulse_heading := Vector2.RIGHT
 var pulse_progress := 1.0
 
 func configure(level: Dictionary) -> void:
@@ -140,7 +141,7 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	await animation.finished
 	if not is_blocked:
 		remove_arrow(index)
-		release_light(_point(paths[index][-1]))
+		release_light(index)
 	moving = -1
 	queue_redraw()
 
@@ -149,13 +150,18 @@ func remove_arrow(index: int) -> void:
 	if crystal_for_arrow.has(index):
 		obstacles.erase(crystal_for_arrow[index])
 
-func release_light(origin: Vector2) -> void:
+func release_light(index: int) -> void:
 	if pulse and pulse.is_running():
 		pulse.kill()
-	pulse_origin = origin
+	pulse_heading = Vector2(direction(index))
+	var midpoint := size / 2.0
+	var tip := (_point(paths[index][-1]) - midpoint) * zoom + midpoint + pan
+	var distance := maxf(0.0, pulse_heading.dot(size)) - pulse_heading.dot(tip)
+	var edge := tip + pulse_heading * distance
+	pulse_origin = edge.clamp(Vector2.ONE * 26.0, size - Vector2.ONE * 26.0)
 	pulse_progress = 0.0
 	pulse = create_tween()
-	pulse.tween_method(_update_pulse, 0.0, 1.0, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	pulse.tween_method(_update_pulse, 0.0, 1.0, 0.72)
 
 func _update_pulse(value: float) -> void:
 	pulse_progress = value
@@ -252,15 +258,34 @@ func _draw() -> void:
 			point + Vector2(0, radius), point + Vector2(-radius, 0)])
 		draw_colored_polygon(stone, Color("#a4a3d4"))
 		draw_line(stone[0], stone[2], Color("#55578f"), 1.5, true)
-	if pulse_progress < 1.0:
-		var flare := Color(Color("#fcca8b"), (1.0 - pulse_progress) * 0.85)
-		var radius := lerpf(0.12, 0.8, pulse_progress) * minf(spacing, 60.0)
-		draw_arc(pulse_origin, radius, 0.0, TAU, 40, flare, 2.0, true)
-		for ray in range(6):
-			var direction := Vector2.from_angle(ray * TAU / 6.0)
-			draw_circle(pulse_origin + direction * radius * 0.72, 2.5, flare, true, -1.0, true)
 	for index in active:
 		_draw_path(index)
+	if pulse_progress < 1.0:
+		draw_set_transform(Vector2.ZERO)
+		draw_light_splash()
+
+func draw_light_splash() -> void:
+	var fade := 1.0 - pulse_progress
+	var expansion := 1.0 - pow(fade, 2.5)
+	var radius := lerpf(12.0, 86.0, expansion)
+	var gold := Color("#fcca8b")
+	var pale_gold := Color("#fff2c4")
+	for layer in range(4, 0, -1):
+		draw_circle(pulse_origin, radius * float(layer) / 4.0,
+			Color(gold, fade * 0.065), true, -1.0, true)
+	draw_arc(pulse_origin, radius * 0.75, 0.0, TAU, 48, Color(gold, fade * 0.5), 2.0, true)
+	draw_circle(pulse_origin, 10.0 * fade + 2.0, Color(pale_gold, fade), true, -1.0, true)
+	for spark in range(22):
+		var angle := spark * 2.399963
+		var drift := Vector2.from_angle(angle)
+		var speed := 0.42 + float((spark * 7) % 13) / 14.0
+		var point := pulse_origin + (drift * speed - pulse_heading * 0.28) * radius
+		var spark_size := (1.4 + float(spark % 4) * 0.85) * (0.4 + 0.6 * fade)
+		draw_circle(point, spark_size * 2.3, Color(gold, fade * 0.22), true, -1.0, true)
+		draw_circle(point, spark_size, Color(pale_gold, fade * 0.94), true, -1.0, true)
+		if spark % 5 == 0:
+			draw_line(point - drift * spark_size * 3.0, point,
+				Color(gold, fade * 0.72), 1.6, true)
 
 func _draw_path(index: int) -> void:
 	var color := INK

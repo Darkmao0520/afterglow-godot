@@ -77,7 +77,7 @@ func update_atmosphere_size() -> void:
 
 func layout_board() -> void:
 	var width := minf(lighting.size.y * 0.70, lighting.size.x - 16.0)
-	var height := minf(width * 1.20, lighting.size.y - 296.0)
+	var height := minf(width * 1.40, lighting.size.y - 260.0)
 	board.size = Vector2(width, height)
 	board.position.x = (page.size.x - width) / 2.0
 	anchor_vertically(board, 0.5, -height / 2.0)
@@ -169,7 +169,7 @@ func new_page(full_height := false) -> void:
 
 func show_home() -> void:
 	new_page(true)
-	var title := caption("Afterglow", Rect2(30, 0, 420, 88), 64, CREAM, true)
+	var title := caption("Afterglow Escapes", Rect2(20, 0, 440, 88), 46, CREAM, true)
 	title.add_theme_color_override("font_outline_color", PLUM)
 	title.add_theme_constant_override("outline_size", 5)
 	anchor_vertically(title, 0.5, -354.0)
@@ -196,9 +196,9 @@ func show_levels(page_index := -1) -> void:
 		page_index = floori(float(level_index) / LEVELS_PER_PAGE)
 	var first := page_index * LEVELS_PER_PAGE
 	var last := mini(first + LEVELS_PER_PAGE, levels.size())
-	var back := action("←", Rect2(30, 28, 54, 52), show_home)
+	var back := action("←", Rect2(26, 24, 62.1, 59.8), show_home)
 	back.tooltip_text = "Home"
-	back.add_theme_font_size_override("font_size", 26)
+	back.add_theme_font_size_override("font_size", 30)
 	panel(Rect2(158, 31, 164, 46), Color("#aee8ee"), 23)
 	caption("Levels", Rect2(158, 31, 164, 46), 24, PLUM, true)
 
@@ -235,11 +235,13 @@ func show_levels(page_index := -1) -> void:
 			style.shadow_offset = Vector2(0, 3)
 			tile.add_theme_stylebox_override(state, style)
 		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink))
-	var previous := action("‹", Rect2(68, 645, 52, 45), show_levels.bind(page_index - 1))
+	var previous := action("‹", Rect2(64, 642, 59.8, 51.75), show_levels.bind(page_index - 1))
+	previous.add_theme_font_size_override("font_size", 23)
 	previous.disabled = first == 0
 	previous.tooltip_text = "Previous levels"
 	caption("%d – %d" % [first + 1, last], Rect2(130, 645, 220, 45), 21, PLUM, true)
-	var next := action("›", Rect2(360, 645, 52, 45), show_levels.bind(page_index + 1))
+	var next := action("›", Rect2(356, 642, 59.8, 51.75), show_levels.bind(page_index + 1))
+	next.add_theme_font_size_override("font_size", 23)
 	next.disabled = last == levels.size()
 	next.tooltip_text = "Next levels"
 	center_panel_contents(container)
@@ -346,9 +348,9 @@ func draw_home_arrow(art: Control, points: PackedVector2Array, color: Color) -> 
 
 func show_settings() -> void:
 	new_page(true)
-	var back := action("←", Rect2(30, 28, 54, 52), show_home)
+	var back := action("←", Rect2(26, 24, 62.1, 59.8), show_home)
 	back.tooltip_text = "Home"
-	back.add_theme_font_size_override("font_size", 26)
+	back.add_theme_font_size_override("font_size", 30)
 	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
@@ -453,7 +455,7 @@ func start_level() -> void:
 	lighting.show()
 	life = 3
 	finished = false
-	action("←", Rect2(32, 33, 50, 46), show_home)
+	action("←", Rect2(28, 30, 57.5, 52.9), show_home).add_theme_font_size_override("font_size", 23)
 	panel(Rect2(165, 31, 150, 49), CREAM, 22)
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
 	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
@@ -466,6 +468,7 @@ func start_level() -> void:
 	board = Board.new()
 	board.clip_contents = true
 	page.add_child(board)
+	page.move_child(board, 0)
 	layout_board()
 	board.path_selected.connect(choose_path)
 	board.configure(levels[level_index])
