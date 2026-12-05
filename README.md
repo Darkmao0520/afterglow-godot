@@ -2,7 +2,7 @@
 
 Afterglow is a portrait arrow puzzle built with Godot 4. Follow 100 puzzles from a 7×7 starter board to 44×58 nightmare boards to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.11-android/afterglow-android-v1.0.11.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.12-android/afterglow-android-v1.0.12.apk)**
 
 ## Run locally
 
@@ -32,6 +32,7 @@ From Level 2 onward, every third level is square unless it is a multiple of ten.
 | 76–100 | 35–44 × 35–58 | 116–241 | 2–14 | 7:45–16:05 |
 
 You can tap other arrows while a move animates. An arrow frees its lane as soon as a successful tap starts its exit animation.
+From Level 6, each blocking line clears when the arrow with the matching tail marker escapes.
 
 ## Source
 
@@ -41,7 +42,7 @@ You can tap other arrows while a move animates. An arrow frees its lane as soon 
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.11-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.12-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.

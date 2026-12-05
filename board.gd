@@ -4,13 +4,17 @@ signal path_selected(index: int)
 
 const INK = Color("#ffe5ac")
 const SLITHER_SPEED = 960.0
-const ACCENT_COLORS = [Color("#7bdcff"), Color("#ffaaee"), Color("#c8acff"), Color("#ffa980")]
+const ACCENT_COLORS = [Color("#7bdcff"), Color("#ffaaee"), Color("#c8acff"), Color("#ffa980"),
+	Color("#91efae"), Color("#f5a0a0"), Color("#a6bbff")]
+const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
+	Color("#dba3cd"), Color("#c0c784")]
 
 var paths: Array = []
 var arrow_colors: Dictionary = {}
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
+var line_for_arrow: Dictionary = {}
 var spacing: float
 var cell_spacing: Vector2
 var origin: Vector2
@@ -28,9 +32,19 @@ var splashes: Array[Dictionary] = []
 func configure(level: Dictionary) -> void:
 	paths.clear()
 	crystal_for_arrow.clear()
+	line_for_arrow.clear()
 	grid_dimensions = Vector2i(int(level["width"]), int(level["height"]))
 	for point in level["obstacles"]:
 		crystal_for_arrow[int(point[2])] = Vector2i(int(point[0]), int(point[1]))
+	for line in level.get("line_blocks", []):
+		var start := Vector2i(int(line[0][0]), int(line[0][1]))
+		var end := Vector2i(int(line[1][0]), int(line[1][1]))
+		var step := (end - start).sign()
+		var line_cells: Array[Vector2i] = [start]
+		while line_cells[-1] != end:
+			line_cells.append(line_cells[-1] + step)
+		line_for_arrow[int(line[2])] = {"cells": line_cells,
+			"color": LINE_COLORS[line_for_arrow.size() % LINE_COLORS.size()]}
 	for route in level["paths"]:
 		var path: Array[Vector2i] = []
 		for point in route:
@@ -66,6 +80,9 @@ func reset() -> void:
 	obstacles.clear()
 	for cell in crystal_for_arrow.values():
 		obstacles[cell] = true
+	for line in line_for_arrow.values():
+		for cell in line["cells"]:
+			obstacles[cell] = true
 	active.assign(range(paths.size()))
 	clear_hint()
 	queue_redraw()
@@ -78,8 +95,7 @@ func occupied() -> Dictionary:
 	var cells := obstacles.duplicate()
 	for index in active:
 		if animations.has(index) and not animations[index]["blocked"]:
-			if crystal_for_arrow.has(index):
-				cells.erase(crystal_for_arrow[index])
+			clear_linked_obstacles(index, cells)
 			continue
 		var path: Array = paths[index]
 		for segment in range(1, path.size()):
@@ -142,8 +158,14 @@ func animate_path(index: int, is_blocked: bool) -> void:
 
 func remove_arrow(index: int) -> void:
 	active.erase(index)
+	clear_linked_obstacles(index, obstacles)
+
+func clear_linked_obstacles(index: int, cells: Dictionary) -> void:
 	if crystal_for_arrow.has(index):
-		obstacles.erase(crystal_for_arrow[index])
+		cells.erase(crystal_for_arrow[index])
+	if line_for_arrow.has(index):
+		for cell in line_for_arrow[index]["cells"]:
+			cells.erase(cell)
 
 func release_light(index: int) -> void:
 	var heading := Vector2(direction(index))
@@ -268,13 +290,24 @@ func _point(cell: Vector2i) -> Vector2:
 
 func _draw() -> void:
 	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
-	for cell: Vector2i in obstacles:
+	for cell: Vector2i in crystal_for_arrow.values():
+		if not obstacles.has(cell):
+			continue
 		var point := _point(cell)
 		var radius := spacing * 0.32
 		var stone := PackedVector2Array([point + Vector2(0, -radius), point + Vector2(radius, 0),
 			point + Vector2(0, radius), point + Vector2(-radius, 0)])
 		draw_colored_polygon(stone, Color("#a4a3d4"))
 		draw_line(stone[0], stone[2], Color("#55578f"), 1.5, true)
+	for line in line_for_arrow.values():
+		var cells: Array[Vector2i] = line["cells"]
+		if obstacles.has(cells[0]):
+			var start := _point(cells[0])
+			var end := _point(cells[-1])
+			var width := maxf(2.0, spacing * 0.3)
+			draw_line(start, end, line["color"], width, true)
+			draw_circle(start, width * 0.5, line["color"], true)
+			draw_circle(end, width * 0.5, line["color"], true)
 	for index in active:
 		_draw_path(index)
 	draw_set_transform(Vector2.ZERO)
@@ -335,6 +368,8 @@ func _draw_path(index: int) -> void:
 		draw_colored_polygon(PackedVector2Array([tail + Vector2(0, -radius),
 			tail + Vector2(radius, 0), tail + Vector2(0, radius), tail + Vector2(-radius, 0)]),
 			Color("#a4a3d4"))
+	if line_for_arrow.has(index):
+		draw_circle(points[0], maxf(1.8, spacing * 0.26), line_for_arrow[index]["color"], true)
 	var tip := points[-1] + heading * head_size
 	var wing := heading.orthogonal() * head_size
 	draw_colored_polygon(PackedVector2Array([tip, points[-1] - heading * head_size * 0.75 + wing, points[-1] - heading * head_size * 0.75 - wing]), color)

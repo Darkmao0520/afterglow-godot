@@ -7,7 +7,7 @@ const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
 const LEVELS_PER_PAGE = 12
-const PLAYABLE_LEVEL_LIMIT = 9
+const PLAYABLE_LEVEL_LIMIT = 10
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -209,7 +209,8 @@ func show_levels(page_index := -1) -> void:
 	if page_index < 0:
 		page_index = floori(float(level_index) / LEVELS_PER_PAGE)
 	var first := page_index * LEVELS_PER_PAGE
-	var last := mini(first + LEVELS_PER_PAGE, levels.size())
+	var level_count := mini(PLAYABLE_LEVEL_LIMIT, levels.size())
+	var last := mini(first + LEVELS_PER_PAGE, level_count)
 	var back := action("←", Rect2(26, 24, 62.1, 59.8), show_home)
 	back.tooltip_text = "Home"
 	back.add_theme_font_size_override("font_size", 30)
@@ -257,7 +258,7 @@ func show_levels(page_index := -1) -> void:
 	caption("%d – %d" % [first + 1, last], Rect2(130, 645, 220, 45), 21, PLUM, true)
 	var next := action("›", Rect2(356, 642, 59.8, 51.75), show_levels.bind(page_index + 1))
 	next.add_theme_font_size_override("font_size", 23)
-	next.disabled = last == levels.size()
+	next.disabled = last == level_count
 	next.tooltip_text = "Next levels"
 	center_panel_contents(container)
 	show_navigation("Levels")
@@ -497,7 +498,8 @@ func start_level() -> void:
 			zoom_button.text = "−" if board.zoom > 1.0 else "+"
 		)
 	if not board.obstacles.is_empty():
-		var tip := caption("Clear marked arrows to break crystals.", Rect2(24, 0, 432, 35), 18, CREAM, true)
+		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
+		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
 		tip.add_theme_color_override("font_outline_color", PLUM)
 		tip.add_theme_constant_override("outline_size", 4)
 		anchor_vertically(tip, 1.0, -60.0)
