@@ -121,9 +121,6 @@ func new_page(full_height := false) -> void:
 
 func show_home() -> void:
 	new_page(true)
-	var settings := action("⚙", Rect2(30, 28, 54, 52), show_settings)
-	settings.tooltip_text = "Settings"
-	settings.add_theme_font_size_override("font_size", 25)
 	var rules := action("?", Rect2(396, 28, 54, 52), show_rules, false, PEACH, PLUM)
 	rules.tooltip_text = "How to play"
 	rules.add_theme_font_size_override("font_size", 24)
@@ -133,10 +130,10 @@ func show_home() -> void:
 	title_font.base_font = title.get_theme_font("font")
 	title_font.variation_embolden = 1.0
 	title.add_theme_font_override("font", title_font)
-	anchor_vertically(title, 0.5, -310.0)
+	anchor_vertically(title, 0.5, -354.0)
 
 	var artwork := panel(Rect2(30, 0, 420, 435), PLUM, 32)
-	anchor_vertically(artwork, 0.5, -247.5)
+	anchor_vertically(artwork, 0.5, -291.5)
 	artwork.pivot_offset = artwork.size / 2.0
 	artwork.scale = Vector2.ONE * 0.74
 	var illustration := Control.new()
@@ -151,21 +148,21 @@ func show_home() -> void:
 	if is_cleared(level_index):
 		badge_text += " ✓"
 		badge_color = MINT
-	anchor_vertically(panel(Rect2(164, 0, 152, 40), badge_color, 20), 0.5, 147.0)
-	anchor_vertically(caption(badge_text, Rect2(164, 0, 152, 40), 19, PLUM, true), 0.5, 147.0)
+	anchor_vertically(panel(Rect2(164, 0, 152, 40), badge_color, 20), 0.5, 103.0)
+	anchor_vertically(caption(badge_text, Rect2(164, 0, 152, 40), 19, PLUM, true), 0.5, 103.0)
 
 	var play := action("▶  Replay" if is_cleared(level_index) else "▶  Play",
 		Rect2(62, 0, 356, 70), start_level, true)
 	play.add_theme_font_size_override("font_size", 29)
-	anchor_vertically(play, 0.5, 206.0)
+	anchor_vertically(play, 0.5, 162.0)
 
 	var levels := action("Levels", Rect2(101, 0, 278, 56), show_levels, false, LILAC, PLUM)
 	levels.add_theme_font_size_override("font_size", 22)
-	anchor_vertically(levels, 0.5, 289.0)
+	anchor_vertically(levels, 0.5, 245.0)
+	show_navigation("Home")
 
 func show_levels() -> void:
 	new_page(true)
-	action("← Home", Rect2(30, 28, 110, 52), show_home)
 	anchor_vertically(caption("Levels", Rect2(30, 0, 420, 66), 44, PLUM, true), 0.5, -225.0)
 	for index in range(Board.LEVELS.size()):
 		var unlocked := index == 0 or is_cleared(index - 1)
@@ -178,6 +175,50 @@ func show_levels() -> void:
 		level.disabled = not unlocked
 		level.tooltip_text = "Completed" if complete else "Play" if unlocked else "Locked"
 		anchor_vertically(level, 0.5, -132.0 + index * 74.0)
+	show_navigation("Levels")
+
+func show_navigation(current_tab: String) -> void:
+	var tray := panel(Rect2(24, 0, 432, 80), Color("#fffbf3"), 27, BORDER)
+	anchor_vertically(tray, 1.0, -100.0)
+
+	var tabs := ["Home", "Levels", "Settings"]
+	var destinations: Array[Callable] = [show_home, show_levels, show_settings]
+	for index in range(tabs.size()):
+		var label: String = tabs[index]
+		var selected := label == current_tab
+		var fill := Color("#aee8ee") if selected else Color.TRANSPARENT
+		var tab := action(label, Rect2(32 + index * 140, 0, 136, 68), destinations[index])
+		tab.tooltip_text = label + " · Current screen" if selected else label
+		tab.add_theme_font_size_override("font_size", 17)
+		for state in ["normal", "hover", "pressed"]:
+			var state_fill := fill
+			if state != "normal" and not selected:
+				state_fill = LILAC
+			var style := box(state_fill, 20)
+			style.content_margin_top = 30.0
+			tab.add_theme_stylebox_override(state, style)
+		tab.draw.connect(draw_navigation_icon.bind(tab, label))
+		anchor_vertically(tab, 1.0, -94.0)
+
+func draw_navigation_icon(tab: Button, label: String) -> void:
+	var center := Vector2(tab.size.x / 2.0, 22.0)
+	match label:
+		"Home":
+			var roof := PackedVector2Array([center + Vector2(-14, 1),
+				center + Vector2(0, -12), center + Vector2(14, 1)])
+			tab.draw_colored_polygon(roof, PLUM)
+			tab.draw_rect(Rect2(center + Vector2(-9, 0), Vector2(7, 10)), PLUM)
+			tab.draw_rect(Rect2(center + Vector2(2, 0), Vector2(7, 10)), PLUM)
+			tab.draw_rect(Rect2(center + Vector2(-9, -1), Vector2(18, 5)), PLUM)
+		"Levels":
+			for y in [-10, 2]:
+				for x in [-10, 2]:
+					tab.draw_rect(Rect2(center + Vector2(x, y), Vector2(8, 8)), PLUM)
+		"Settings":
+			for tooth in range(8):
+				var direction := Vector2.from_angle(TAU * tooth / 8.0)
+				tab.draw_line(center + direction * 8.0, center + direction * 13.0, PLUM, 4.0, true)
+			tab.draw_arc(center, 8.0, 0.0, TAU, 36, PLUM, 5.0, true)
 
 func open_level(index: int) -> void:
 	if index > 0 and not is_cleared(index - 1):
@@ -214,12 +255,13 @@ func draw_home_arrow(art: Control, points: PackedVector2Array, color: Color) -> 
 		head - heading * 6.0 + wing, head - heading * 6.0 - wing]), color)
 
 func show_settings() -> void:
-	new_page()
-	action("← Home", Rect2(32, 31, 108, 46), show_home)
+	new_page(true)
 	caption("Settings", Rect2(32, 144, 416, 74), 47, PLUM)
 	caption("Interface accent", Rect2(32, 250, 416, 38), 22, MUTED)
 	action("Lilac", Rect2(32, 308, 192, 55), func(): set_accent(LILAC), false, LILAC if accent == LILAC else PEACH, PLUM)
 	action("Mint", Rect2(256, 308, 192, 55), func(): set_accent(MINT), false, MINT if accent == MINT else PEACH, PLUM)
+
+	show_navigation("Settings")
 
 func set_accent(color: Color) -> void:
 	accent = color
