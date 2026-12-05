@@ -192,7 +192,7 @@ func _draw() -> void:
 		for x in range(7):
 			draw_circle(_point(Vector2i(x, y)), 2.5, GRID, true, -1.0, true)
 	if pulse_progress < 1.0:
-		var flare := Color(Color("#ffce73"), (1.0 - pulse_progress) * 0.85)
+		var flare := Color(Color("#fcca8b"), (1.0 - pulse_progress) * 0.85)
 		var radius := lerpf(7.0, 48.0, pulse_progress)
 		draw_arc(pulse_origin, radius, 0.0, TAU, 40, flare, 2.0, true)
 		for ray in range(6):

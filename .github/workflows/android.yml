@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.6.1
-      APK: afterglow-android-v0.1.13.apk
+      APK: afterglow-android-v0.1.14.apk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -82,7 +82,7 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $expected_signer" "$RUNNER_TEMP/signature"
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.darkmao0520.afterglow' versionCode='14' versionName='0.1.13'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.darkmao0520.afterglow' versionCode='15' versionName='0.1.14'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
       - name: Upload signed test APK
         if: github.ref != 'refs/heads/main'
@@ -98,6 +98,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.13-android "$RUNNER_TEMP/$APK" \
-            --target "$GITHUB_SHA" --prerelease --title "Afterglow 0.1.13 · Android preview" \
-            --notes "The sky illustration fills every screen, with puzzle lighting layered over it. The interface uses Nunito at weight 750, and the Interface Accent setting has been removed. This APK supports in-place updates from previews signed with the persistent Afterglow key."
+          gh release create v0.1.14-android "$RUNNER_TEMP/$APK" \
+            --target "$GITHUB_SHA" --prerelease --title "Afterglow 0.1.14 · Android preview" \
+            --notes "Puzzle lighting now matches the indigo and peach of the sky artwork. Home has fewer controls, blocked moves use visual feedback, and Nunito is bolder. This APK supports in-place updates from previews signed with the persistent Afterglow key."

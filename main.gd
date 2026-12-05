@@ -25,7 +25,6 @@ var atmosphere := ShaderMaterial.new()
 var light_tween: Tween
 var page: Control
 var board: Control
-var status: Label
 var hearts: Label
 var hint: Button
 var life := 3
@@ -36,7 +35,7 @@ var finished := false
 func _ready() -> void:
 	theme = Theme.new()
 	interface_font.base_font = NUNITO
-	interface_font.variation_opentype = {"wght": 750}
+	interface_font.variation_opentype = {"wght": 800}
 	theme.default_font = interface_font
 	background = TextureRect.new()
 	background.texture = BACKGROUND_IMAGE
@@ -156,33 +155,20 @@ func show_home() -> void:
 	title.add_theme_constant_override("outline_size", 5)
 	anchor_vertically(title, 0.5, -354.0)
 
-	var artwork := panel(Rect2(30, 0, 420, 435), PLUM, 32)
-	anchor_vertically(artwork, 0.5, -291.5)
+	var artwork := panel(Rect2(30, 0, 420, 355), PLUM, 32)
+	anchor_vertically(artwork, 0.5, -251.5)
 	artwork.pivot_offset = artwork.size / 2.0
 	artwork.scale = Vector2.ONE * 0.74
 	var illustration := Control.new()
 	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	artwork.add_child(illustration)
 	illustration.draw.connect(draw_home_art.bind(illustration))
-	var stage_name := caption(LEVEL_NAMES[level_index], Rect2(15, 342, 390, 70), 40, CREAM, true)
-	stage_name.reparent(artwork, false)
-
-	var badge_text := "Level %d" % (level_index + 1)
-	var badge_color := PEACH
-	if is_cleared(level_index):
-		badge_text += " ✓"
-		badge_color = MINT
-	anchor_vertically(panel(Rect2(164, 0, 152, 40), badge_color, 20), 0.5, 103.0)
-	anchor_vertically(caption(badge_text, Rect2(164, 0, 152, 40), 19, PLUM, true), 0.5, 103.0)
 
 	var play := action("▶  Replay" if is_cleared(level_index) else "▶  Play",
 		Rect2(62, 0, 356, 70), start_level, true)
 	play.add_theme_font_size_override("font_size", 29)
-	anchor_vertically(play, 0.5, 162.0)
+	anchor_vertically(play, 0.5, 104.0)
 
-	var levels := action("Levels", Rect2(101, 0, 278, 56), show_levels, false, LILAC, PLUM)
-	levels.add_theme_font_size_override("font_size", 22)
-	anchor_vertically(levels, 0.5, 245.0)
 	show_navigation("Home")
 
 func show_levels() -> void:
@@ -443,10 +429,6 @@ func start_level() -> void:
 	board.path_selected.connect(choose_path)
 	board.reset()
 
-	status = caption("", Rect2(32, 0, 416, 36), 20, CREAM, true)
-	status.add_theme_color_override("font_outline_color", PLUM)
-	status.add_theme_constant_override("outline_size", 5)
-	anchor_vertically(status, 1.0, -60.0)
 	update_hud()
 
 func update_hud() -> void:
@@ -459,7 +441,6 @@ func show_hint() -> void:
 		if board.can_exit(index):
 			board.highlighted = index
 			board.queue_redraw()
-			status.text = ""
 			return
 
 func choose_path(index: int) -> void:
@@ -467,7 +448,6 @@ func choose_path(index: int) -> void:
 		return
 	var current := board
 	var valid: bool = board.can_exit(index)
-	status.text = "" if valid else "Blocked"
 	if progress.get_value("settings", "sound", true):
 		sound_player.pitch_scale = 1.15 if valid else 0.65
 		sound_player.play()
@@ -505,4 +485,3 @@ func end_level(won: bool) -> void:
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
 	anchor_vertically(next, 0.5, -4.0)
-	status.text = ""
