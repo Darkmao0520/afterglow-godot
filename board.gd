@@ -8,6 +8,8 @@ const SLITHER_SPEED = 960.0
 var paths: Array = []
 var grid_size := 2
 var playable_cells: Dictionary = {}
+var has_silhouette := false
+var outline_segments := PackedVector2Array()
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
 var spacing: float
@@ -15,45 +17,26 @@ var cell_spacing: Vector2
 var origin: Vector2
 var zoom := 1.0
 var pan := Vector2.ZERO
-var pointer_start := Vector2.ZERO
-var pointer_down := false
-var panning := false
+var pointers: Dictionary = {}
 
 var active: Array[int] = []
 var highlighted := -1
 var hint_progress := 0.0
 var hint_tween: Tween
-var moving := -1
-var motion := 0.0
-var blocked := false
-var animation: Tween
-var pulse: Tween
-var pulse_origin := Vector2.ZERO
-var pulse_heading := Vector2.RIGHT
-var pulse_progress := 1.0
+var animations: Dictionary = {}
+var splashes: Array[Dictionary] = []
 
 func configure(level: Dictionary) -> void:
 	paths.clear()
 	playable_cells.clear()
 	crystal_for_arrow.clear()
 	grid_size = int(level["size"])
-	update_grid_geometry()
-	var shape: String = level["shape"]
+	var mask: Array = level.get("mask", [])
+	has_silhouette = not mask.is_empty()
 	for y in range(grid_size):
 		for x in range(grid_size):
-			var cell := Vector2i(x, y)
-			var offset := ((Vector2(cell) * 2.0 + Vector2.ONE) / grid_size - Vector2.ONE).abs()
-			match shape:
-				"round":
-					if offset.length_squared() > 1.0:
-						continue
-				"diamond":
-					if offset.x + offset.y > 1.05:
-						continue
-				"octagon":
-					if offset.x + offset.y > 1.49:
-						continue
-			playable_cells[cell] = true
+			if not has_silhouette or mask[y][x] == "#":
+				playable_cells[Vector2i(x, y)] = true
 	for point in level["obstacles"]:
 		crystal_for_arrow[int(point[2])] = Vector2i(int(point[0]), int(point[1]))
 	for route in level["paths"]:
@@ -61,26 +44,45 @@ func configure(level: Dictionary) -> void:
 		for point in route:
 			path.append(Vector2i(int(point[0]), int(point[1])))
 		paths.append(path)
+	update_grid_geometry()
 	reset()
 
 func update_grid_geometry() -> void:
 	cell_spacing = (size - Vector2.ONE * 32.0) / (grid_size - 1)
 	spacing = minf(cell_spacing.x, cell_spacing.y)
 	origin = Vector2.ONE * 16.0
+	update_outline()
 	set_pan(pan)
 
+func update_outline() -> void:
+	outline_segments.clear()
+	if not has_silhouette:
+		return
+	var half_cell := cell_spacing / 2.0
+	var margin := Vector2.ONE * 3.0
+	for cell: Vector2i in playable_cells:
+		for side: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]:
+			if playable_cells.has(cell + side):
+				continue
+			var center := _point(cell) + Vector2(side) * half_cell
+			var tangent := Vector2(-side.y, side.x) * half_cell
+			outline_segments.append((center - tangent).clamp(margin, size - margin))
+			outline_segments.append((center + tangent).clamp(margin, size - margin))
+
 func reset() -> void:
-	if animation and animation.is_running():
-		animation.kill()
-	if pulse and pulse.is_running():
-		pulse.kill()
-	pulse_progress = 1.0
+	for state in animations.values():
+		state["tween"].kill()
+	animations.clear()
+	for splash in splashes:
+		splash["tween"].kill()
+		splash.erase("tween")
+	splashes.clear()
+	pointers.clear()
 	obstacles.clear()
 	for cell in crystal_for_arrow.values():
 		obstacles[cell] = true
 	active.assign(range(paths.size()))
 	clear_hint()
-	moving = -1
 	queue_redraw()
 
 func direction(index: int) -> Vector2i:
@@ -101,33 +103,37 @@ func occupied() -> Dictionary:
 			cells[end] = index
 	return cells
 
+func can_select(index: int) -> bool:
+	return active.has(index) and not animations.has(index)
+
 func can_exit(index: int) -> bool:
 	return has_clear_exit(index, occupied())
 
 func find_hint() -> int:
 	var cells := occupied()
 	for index in active:
-		if has_clear_exit(index, cells):
+		if not animations.has(index) and has_clear_exit(index, cells):
 			return index
 	return -1
 
 func has_clear_exit(index: int, cells: Dictionary) -> bool:
 	var step := direction(index)
 	var cell: Vector2i = paths[index][-1] + step
-	while playable_cells.has(cell):
+	while Rect2i(0, 0, grid_size, grid_size).has_point(cell):
 		if cells.has(cell):
 			return false
 		cell += step
 	return true
 
 func animate_path(index: int, is_blocked: bool) -> void:
-	moving = index
-	blocked = is_blocked
-	clear_hint()
-	motion = 0.0
-	animation = create_tween()
+	if not can_select(index):
+		return
+	if highlighted == index:
+		clear_hint()
+	var tween := create_tween()
+	animations[index] = {"motion": 0.0, "blocked": is_blocked, "tween": tween}
 	if is_blocked:
-		animation.tween_method(_update_motion, 0.0, 1.0, 0.28)
+		tween.tween_method(_update_motion.bind(index), 0.0, 1.0, 0.28)
 	else:
 		var path: Array = paths[index]
 		var length := 0.0
@@ -137,12 +143,12 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		var edge := maxf(0.0, heading.dot(size))
 		var exit_distance := edge - heading.dot(_point(path[-1]))
 		var travel := length + exit_distance + 4.0
-		animation.tween_method(_update_motion, 0.0, travel, travel / SLITHER_SPEED)
-	await animation.finished
+		tween.tween_method(_update_motion.bind(index), 0.0, travel, travel / SLITHER_SPEED)
+	await tween.finished
+	animations.erase(index)
 	if not is_blocked:
 		remove_arrow(index)
 		release_light(index)
-	moving = -1
 	queue_redraw()
 
 func remove_arrow(index: int) -> void:
@@ -151,28 +157,36 @@ func remove_arrow(index: int) -> void:
 		obstacles.erase(crystal_for_arrow[index])
 
 func release_light(index: int) -> void:
-	if pulse and pulse.is_running():
-		pulse.kill()
-	pulse_heading = Vector2(direction(index))
+	var heading := Vector2(direction(index))
 	var midpoint := size / 2.0
 	var tip := (_point(paths[index][-1]) - midpoint) * zoom + midpoint + pan
-	var distance := maxf(0.0, pulse_heading.dot(size)) - pulse_heading.dot(tip)
-	var edge := tip + pulse_heading * distance
-	pulse_origin = edge.clamp(Vector2.ONE * 26.0, size - Vector2.ONE * 26.0)
-	pulse_progress = 0.0
-	pulse = create_tween()
-	pulse.tween_method(_update_pulse, 0.0, 1.0, 0.72)
+	var distance := maxf(0.0, heading.dot(size)) - heading.dot(tip)
+	var edge := tip + heading * distance
+	var tween := create_tween()
+	var splash := {
+		"origin": edge.clamp(Vector2.ONE * 26.0, size - Vector2.ONE * 26.0),
+		"heading": heading,
+		"progress": 0.0,
+		"tween": tween,
+	}
+	splashes.append(splash)
+	tween.tween_method(_update_splash.bind(splash), 0.0, 1.0, 0.72)
+	tween.finished.connect(func():
+		splash.erase("tween")
+		splashes.erase(splash)
+		queue_redraw()
+	)
 
-func _update_pulse(value: float) -> void:
-	pulse_progress = value
+func _update_splash(value: float, splash: Dictionary) -> void:
+	splash["progress"] = value
 	queue_redraw()
 
-func _update_motion(value: float) -> void:
-	motion = value
+func _update_motion(value: float, index: int) -> void:
+	animations[index]["motion"] = value
 	queue_redraw()
 
 func toggle_zoom() -> void:
-	zoom = 2.5 if zoom == 1.0 else 1.0
+	zoom = maxf(2.5, float(grid_size) / 12.0) if zoom == 1.0 else 1.0
 	pan = Vector2.ZERO
 	queue_redraw()
 
@@ -209,32 +223,46 @@ func focus_hint() -> void:
 		set_pan((size / 2.0 - target) * zoom)
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and pointer_down:
-		if zoom > 1.0 and (panning or event.position.distance_to(pointer_start) > 8.0):
-			panning = true
-			set_pan(pan + event.relative)
-			accept_event()
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
-		return
-	if event.pressed:
-		pointer_start = event.position
-		pointer_down = true
-		panning = false
+	if event is InputEventScreenTouch:
+		if event.canceled:
+			pointers.erase(event.index)
+		else:
+			handle_pointer(event.index, event.position, event.pressed)
 		accept_event()
+	elif event is InputEventScreenDrag and pointers.has(event.index):
+		drag_pointer(event.index, event.position, event.relative)
+		accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		handle_pointer(-1, event.position, event.pressed)
+		accept_event()
+	elif event is InputEventMouseMotion and pointers.has(-1):
+		drag_pointer(-1, event.position, event.relative)
+
+func handle_pointer(id: int, position: Vector2, pressed: bool) -> void:
+	if pressed:
+		pointers[id] = {"start": position, "dragging": false}
 		return
-	if not pointer_down:
+	if not pointers.has(id):
 		return
-	pointer_down = false
-	accept_event()
-	if moving == -1 and not panning and Rect2(Vector2.ZERO, size).has_point(event.position):
+	var dragging: bool = pointers[id]["dragging"]
+	pointers.erase(id)
+	if not dragging and Rect2(Vector2.ZERO, size).has_point(position):
 		var center := size / 2.0
-		select_at((event.position - center - pan) / zoom + center)
+		select_at((position - center - pan) / zoom + center)
+
+func drag_pointer(id: int, position: Vector2, relative: Vector2) -> void:
+	if zoom > 1.0 and (pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0):
+		pointers[id]["dragging"] = true
+		set_pan(pan + relative)
 
 func select_at(location: Vector2) -> void:
 	var closest := spacing * 0.44
 	var selected := -1
 	for index in active:
+		if animations.has(index):
+			continue
 		var path: Array = paths[index]
 		for segment in range(1, path.size()):
 			var a := _point(path[segment - 1])
@@ -251,6 +279,8 @@ func _point(cell: Vector2i) -> Vector2:
 
 func _draw() -> void:
 	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
+	if not outline_segments.is_empty():
+		draw_multiline(outline_segments, Color("#dbc3ff66"), 1.4, true)
 	for cell: Vector2i in obstacles:
 		var point := _point(cell)
 		var radius := spacing * 0.32
@@ -260,12 +290,12 @@ func _draw() -> void:
 		draw_line(stone[0], stone[2], Color("#55578f"), 1.5, true)
 	for index in active:
 		_draw_path(index)
-	if pulse_progress < 1.0:
-		draw_set_transform(Vector2.ZERO)
-		draw_light_splash()
+	draw_set_transform(Vector2.ZERO)
+	for splash in splashes:
+		draw_light_splash(splash["origin"], splash["heading"], splash["progress"])
 
-func draw_light_splash() -> void:
-	var fade := 1.0 - pulse_progress
+func draw_light_splash(pulse_origin: Vector2, pulse_heading: Vector2, progress: float) -> void:
+	var fade := 1.0 - progress
 	var expansion := 1.0 - pow(fade, 2.5)
 	var radius := lerpf(12.0, 86.0, expansion)
 	var gold := Color("#fcca8b")
@@ -296,14 +326,16 @@ func _draw_path(index: int) -> void:
 		color = INK.lerp(Color("#88f1cb"), strength)
 		var wiggle := sin(hint_progress * TAU * 4.0) * strength * minf(5.0, spacing * 0.24)
 		offset = heading.orthogonal() * wiggle
-	if index == moving:
-		if blocked:
-			color = Color("#ff9685")
-			offset = heading * sin(motion * PI) * minf(10.0, spacing * 0.18)
+	var state: Dictionary = animations.get(index, {})
+	var motion: float = state.get("motion", 0.0)
+	var blocked: bool = state.get("blocked", false)
+	if blocked:
+		color = Color("#ff9685")
+		offset = heading * sin(motion * PI) * minf(10.0, spacing * 0.18)
 	var points := PackedVector2Array()
 	for cell in paths[index]:
 		points.append(_point(cell) + offset)
-	if index == moving and not blocked and motion > 0.0:
+	if not blocked and motion > 0.0:
 		points = _slither_points(points, heading, motion)
 	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
 	var head_size := minf(8.0, spacing * 0.36)

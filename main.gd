@@ -218,7 +218,8 @@ func show_levels(page_index := -1) -> void:
 			false, fill, ink)
 		tile.disabled = locked
 		var edge := int(levels[index]["size"])
-		tile.tooltip_text = "%s · %d×%d · %s" % [difficulty(index + 1), edge, edge,
+		var shape := str(levels[index]["shape"]).capitalize()
+		tile.tooltip_text = "%s · %s · %d×%d · %s" % [difficulty(index + 1), shape, edge, edge,
 			"Completed" if complete else "Locked" if locked else "Play"]
 		tile.add_theme_font_size_override("font_size", 30)
 		tile.add_theme_color_override("font_disabled_color", MUTED)
@@ -491,14 +492,14 @@ func update_hud() -> void:
 	hearts.text = "♥ ".repeat(life) + "♡ ".repeat(3 - life)
 
 func show_hint() -> void:
-	if finished or board.moving != -1:
+	if finished:
 		return
 	var index: int = board.find_hint()
 	if index >= 0:
 		board.animate_hint(index)
 
 func choose_path(index: int) -> void:
-	if finished or board.moving != -1:
+	if finished or not board.can_select(index):
 		return
 	var current := board
 	var valid: bool = board.can_exit(index)
@@ -509,10 +510,12 @@ func choose_path(index: int) -> void:
 		life -= 1
 		if progress.get_value("settings", "vibration", false):
 			Input.vibrate_handheld(65)
+		update_hud()
+		if life == 0:
+			end_level(false)
 	await current.animate_path(index, not valid)
-	if not is_instance_valid(current) or current.get_parent() != page:
+	if finished or not is_instance_valid(current) or current.get_parent() != page:
 		return
-	update_hud()
 	if valid:
 		if light_tween and light_tween.is_running():
 			light_tween.kill()
@@ -523,8 +526,6 @@ func choose_path(index: int) -> void:
 		progress.set_value("progress", "level_%d" % (level_index + 1), true)
 		progress.save("user://progress.cfg")
 		end_level(true)
-	elif life == 0:
-		end_level(false)
 
 func end_level(won: bool) -> void:
 	finished = true
