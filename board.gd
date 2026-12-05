@@ -2,185 +2,22 @@ extends Control
 
 signal path_selected(index: int)
 
-const SPACING = 60.0
-const ORIGIN = Vector2(36, 36)
 const INK = Color("#ffe5ac")
 const GRID = Color("#f0bc8959")
 const SLITHER_SPEED = 960.0
 
-# Each path lists its corners from tail to tip.
-const LEVEL = [
-	[Vector2i(0, 1), Vector2i(0, 0), Vector2i(2, 0)],
-	[Vector2i(4, 1), Vector2i(4, 0), Vector2i(6, 0)],
-	[Vector2i(2, 3), Vector2i(2, 1), Vector2i(1, 1)],
-	[Vector2i(5, 1), Vector2i(6, 1), Vector2i(6, 3)],
-	[Vector2i(5, 4), Vector2i(5, 2), Vector2i(3, 2), Vector2i(3, 0)],
-	[Vector2i(1, 3), Vector2i(1, 2), Vector2i(0, 2), Vector2i(0, 4)],
-	[Vector2i(4, 3), Vector2i(4, 4), Vector2i(2, 4)],
-	[Vector2i(2, 5), Vector2i(0, 5), Vector2i(0, 6)],
-	[Vector2i(1, 6), Vector2i(3, 6), Vector2i(3, 5)],
-	[Vector2i(6, 4), Vector2i(6, 6), Vector2i(4, 6), Vector2i(4, 5)]
-]
-
-const LEVEL_TWO = [
-	[Vector2i(0, 2), Vector2i(0, 0), Vector2i(3, 0)],
-	[Vector2i(5, 0), Vector2i(6, 0), Vector2i(6, 2)],
-	[Vector2i(1, 1), Vector2i(3, 1), Vector2i(3, 2)],
-	[Vector2i(4, 2), Vector2i(4, 1)],
-	[Vector2i(1, 2), Vector2i(1, 3), Vector2i(0, 3)],
-	[Vector2i(2, 2), Vector2i(2, 3), Vector2i(4, 3)],
-	[Vector2i(5, 1), Vector2i(5, 4), Vector2i(3, 4)],
-	[Vector2i(6, 4), Vector2i(6, 6)],
-	[Vector2i(2, 4), Vector2i(2, 6), Vector2i(0, 6)],
-	[Vector2i(0, 4), Vector2i(0, 5), Vector2i(1, 5)],
-	[Vector2i(3, 6), Vector2i(3, 5), Vector2i(5, 5)]
-]
-
-const LEVEL_THREE = [
-	[Vector2i(0, 3), Vector2i(0, 0), Vector2i(2, 0)],
-	[Vector2i(3, 0), Vector2i(6, 0), Vector2i(6, 1)],
-	[Vector2i(6, 2), Vector2i(6, 4), Vector2i(5, 4)],
-	[Vector2i(4, 4), Vector2i(4, 5), Vector2i(6, 5)],
-	[Vector2i(1, 1), Vector2i(2, 1)],
-	[Vector2i(3, 1), Vector2i(4, 1), Vector2i(4, 2)],
-	[Vector2i(4, 3), Vector2i(2, 3), Vector2i(2, 2), Vector2i(1, 2)],
-	[Vector2i(3, 4), Vector2i(0, 4)],
-	[Vector2i(0, 5), Vector2i(0, 6), Vector2i(2, 6)],
-	[Vector2i(3, 6), Vector2i(6, 6)],
-	[Vector2i(1, 5), Vector2i(3, 5)],
-	[Vector2i(5, 1), Vector2i(5, 3)]
-]
-
-const LEVEL_FOUR = [
-	[Vector2i(0, 2), Vector2i(0, 0), Vector2i(2, 0)],
-	[Vector2i(3, 0), Vector2i(3, 1), Vector2i(6, 1)],
-	[Vector2i(4, 0), Vector2i(6, 0)],
-	[Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2)],
-	[Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4)],
-	[Vector2i(0, 5), Vector2i(3, 5)],
-	[Vector2i(4, 5), Vector2i(6, 5), Vector2i(6, 6)],
-	[Vector2i(0, 3), Vector2i(0, 4), Vector2i(1, 4)],
-	[Vector2i(3, 4), Vector2i(5, 4)],
-	[Vector2i(6, 2), Vector2i(6, 4)],
-	[Vector2i(3, 2), Vector2i(5, 2), Vector2i(5, 3)],
-	[Vector2i(3, 3), Vector2i(4, 3)],
-	[Vector2i(0, 6), Vector2i(5, 6)]
-]
-
-const LEVEL_FIVE = [
-	[Vector2i(6, 5), Vector2i(5, 5), Vector2i(5, 6)],
-	[Vector2i(3, 5), Vector2i(4, 5), Vector2i(4, 6)],
-	[Vector2i(3, 4), Vector2i(2, 4), Vector2i(2, 3), Vector2i(1, 3)],
-	[Vector2i(4, 1), Vector2i(3, 1), Vector2i(3, 2)],
-	[Vector2i(6, 3), Vector2i(5, 3), Vector2i(5, 4), Vector2i(6, 4)],
-	[Vector2i(5, 2), Vector2i(6, 2), Vector2i(6, 1)],
-	[Vector2i(2, 0), Vector2i(2, 1), Vector2i(1, 1)],
-	[Vector2i(4, 2), Vector2i(4, 3), Vector2i(3, 3)],
-	[Vector2i(1, 4), Vector2i(0, 4), Vector2i(0, 3)],
-	[Vector2i(5, 1), Vector2i(5, 0), Vector2i(6, 0)],
-	[Vector2i(2, 6), Vector2i(2, 5), Vector2i(1, 5)],
-	[Vector2i(1, 0), Vector2i(0, 0)],
-	[Vector2i(2, 2), Vector2i(0, 2), Vector2i(0, 1)],
-	[Vector2i(1, 6), Vector2i(0, 6), Vector2i(0, 5)]
-]
-
-const LEVEL_SIX = [
-	[Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4)],
-	[Vector2i(2, 0), Vector2i(1, 0), Vector2i(1, 1)],
-	[Vector2i(4, 2), Vector2i(3, 2), Vector2i(3, 3)],
-	[Vector2i(6, 1), Vector2i(5, 1), Vector2i(5, 0), Vector2i(6, 0)],
-	[Vector2i(2, 1), Vector2i(2, 2), Vector2i(1, 2)],
-	[Vector2i(0, 3), Vector2i(0, 1)],
-	[Vector2i(1, 5), Vector2i(0, 5), Vector2i(0, 4)],
-	[Vector2i(4, 6), Vector2i(3, 6), Vector2i(3, 5), Vector2i(2, 5)],
-	[Vector2i(6, 5), Vector2i(6, 6), Vector2i(5, 6)],
-	[Vector2i(4, 0), Vector2i(3, 0), Vector2i(3, 1)],
-	[Vector2i(2, 6), Vector2i(0, 6)],
-	[Vector2i(5, 3), Vector2i(6, 3), Vector2i(6, 2)],
-	[Vector2i(6, 4), Vector2i(5, 4), Vector2i(5, 5)],
-	[Vector2i(3, 4), Vector2i(4, 4), Vector2i(4, 5)]
-]
-
-const LEVEL_SEVEN = [
-	[Vector2i(1, 2), Vector2i(0, 2), Vector2i(0, 1)],
-	[Vector2i(4, 6), Vector2i(6, 6)],
-	[Vector2i(5, 4), Vector2i(5, 3), Vector2i(4, 3)],
-	[Vector2i(3, 3), Vector2i(2, 3), Vector2i(2, 4)],
-	[Vector2i(1, 3), Vector2i(0, 3)],
-	[Vector2i(1, 6), Vector2i(0, 6), Vector2i(0, 5)],
-	[Vector2i(2, 1), Vector2i(2, 0), Vector2i(3, 0)],
-	[Vector2i(4, 1), Vector2i(4, 0), Vector2i(5, 0)],
-	[Vector2i(1, 5), Vector2i(1, 4), Vector2i(0, 4)],
-	[Vector2i(2, 5), Vector2i(2, 6), Vector2i(3, 6)],
-	[Vector2i(3, 1), Vector2i(3, 2), Vector2i(2, 2)],
-	[Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0)],
-	[Vector2i(3, 4), Vector2i(3, 5), Vector2i(4, 5)],
-	[Vector2i(6, 1), Vector2i(6, 2), Vector2i(5, 2)],
-	[Vector2i(5, 5), Vector2i(6, 5), Vector2i(6, 4)]
-]
-
-const LEVEL_EIGHT = [
-	[Vector2i(6, 5), Vector2i(6, 6), Vector2i(5, 6)],
-	[Vector2i(2, 5), Vector2i(3, 5), Vector2i(3, 4)],
-	[Vector2i(4, 1), Vector2i(3, 1), Vector2i(3, 0)],
-	[Vector2i(3, 2), Vector2i(4, 2), Vector2i(4, 3)],
-	[Vector2i(5, 4), Vector2i(4, 4), Vector2i(4, 5)],
-	[Vector2i(0, 1), Vector2i(0, 0), Vector2i(1, 0)],
-	[Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 0)],
-	[Vector2i(4, 6), Vector2i(2, 6)],
-	[Vector2i(3, 3), Vector2i(2, 3), Vector2i(2, 2)],
-	[Vector2i(5, 1), Vector2i(5, 2), Vector2i(6, 2)],
-	[Vector2i(0, 5), Vector2i(0, 6)],
-	[Vector2i(4, 0), Vector2i(6, 0)],
-	[Vector2i(1, 5), Vector2i(1, 4), Vector2i(2, 4)],
-	[Vector2i(1, 2), Vector2i(0, 2)],
-	[Vector2i(0, 4), Vector2i(0, 3), Vector2i(1, 3)]
-]
-
-const LEVEL_NINE = [
-	[Vector2i(0, 1), Vector2i(0, 0)],
-	[Vector2i(2, 2), Vector2i(2, 1)],
-	[Vector2i(3, 5), Vector2i(4, 5), Vector2i(4, 4)],
-	[Vector2i(1, 3), Vector2i(0, 3), Vector2i(0, 4)],
-	[Vector2i(6, 5), Vector2i(6, 4), Vector2i(5, 4)],
-	[Vector2i(2, 4), Vector2i(2, 5), Vector2i(1, 5)],
-	[Vector2i(3, 2), Vector2i(3, 3), Vector2i(2, 3)],
-	[Vector2i(5, 5), Vector2i(5, 6), Vector2i(6, 6)],
-	[Vector2i(3, 6), Vector2i(1, 6)],
-	[Vector2i(6, 0), Vector2i(6, 1), Vector2i(5, 1)],
-	[Vector2i(5, 2), Vector2i(6, 2), Vector2i(6, 3)],
-	[Vector2i(2, 0), Vector2i(1, 0)],
-	[Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 1)],
-	[Vector2i(0, 5), Vector2i(0, 6)],
-	[Vector2i(4, 1), Vector2i(3, 1), Vector2i(3, 0)],
-	[Vector2i(5, 3), Vector2i(4, 3), Vector2i(4, 2)]
-]
-
-const LEVEL_TEN = [
-	[Vector2i(1, 5), Vector2i(0, 5), Vector2i(0, 6)],
-	[Vector2i(5, 5), Vector2i(5, 6), Vector2i(6, 6)],
-	[Vector2i(1, 4), Vector2i(0, 4), Vector2i(0, 3)],
-	[Vector2i(6, 2), Vector2i(6, 1)],
-	[Vector2i(4, 3), Vector2i(5, 3), Vector2i(5, 2)],
-	[Vector2i(2, 1), Vector2i(2, 0), Vector2i(1, 0)],
-	[Vector2i(4, 4), Vector2i(3, 4), Vector2i(3, 5)],
-	[Vector2i(5, 4), Vector2i(6, 4), Vector2i(6, 3)],
-	[Vector2i(4, 0), Vector2i(3, 0), Vector2i(3, 1)],
-	[Vector2i(5, 0), Vector2i(6, 0)],
-	[Vector2i(2, 6), Vector2i(1, 6)],
-	[Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4)],
-	[Vector2i(1, 1), Vector2i(0, 1), Vector2i(0, 0)],
-	[Vector2i(4, 5), Vector2i(4, 6), Vector2i(3, 6)],
-	[Vector2i(4, 2), Vector2i(4, 1), Vector2i(5, 1)],
-	[Vector2i(1, 2), Vector2i(0, 2)]
-]
-
-const LEVELS = [
-	LEVEL, LEVEL_TWO, LEVEL_THREE, LEVEL_FOUR, LEVEL_FIVE,
-	LEVEL_SIX, LEVEL_SEVEN, LEVEL_EIGHT, LEVEL_NINE, LEVEL_TEN
-]
-
-var paths: Array = LEVEL
+var paths: Array = []
+var grid_size := 2
+var playable_cells: Dictionary = {}
+var obstacles: Dictionary = {}
+var crystal_for_arrow: Dictionary = {}
+var spacing: float
+var origin: Vector2
+var zoom := 1.0
+var pan := Vector2.ZERO
+var pointer_start := Vector2.ZERO
+var pointer_down := false
+var panning := false
 
 var active: Array[int] = []
 var highlighted := -1
@@ -192,12 +29,47 @@ var pulse: Tween
 var pulse_origin := Vector2.ZERO
 var pulse_progress := 1.0
 
+func configure(level: Dictionary) -> void:
+	paths.clear()
+	playable_cells.clear()
+	crystal_for_arrow.clear()
+	grid_size = int(level["size"])
+	spacing = minf(100.0, 360.0 / (grid_size - 1))
+	origin = (size - Vector2.ONE * spacing * (grid_size - 1)) / 2.0
+	var shape: String = level["shape"]
+	for y in range(grid_size):
+		for x in range(grid_size):
+			var cell := Vector2i(x, y)
+			var offset := ((Vector2(cell) * 2.0 + Vector2.ONE) / grid_size - Vector2.ONE).abs()
+			match shape:
+				"round":
+					if offset.length_squared() > 1.0:
+						continue
+				"diamond":
+					if offset.x + offset.y > 1.05:
+						continue
+				"octagon":
+					if offset.x + offset.y > 1.49:
+						continue
+			playable_cells[cell] = true
+	for point in level["obstacles"]:
+		crystal_for_arrow[int(point[2])] = Vector2i(int(point[0]), int(point[1]))
+	for route in level["paths"]:
+		var path: Array[Vector2i] = []
+		for point in route:
+			path.append(Vector2i(int(point[0]), int(point[1])))
+		paths.append(path)
+	reset()
+
 func reset() -> void:
 	if animation and animation.is_running():
 		animation.kill()
 	if pulse and pulse.is_running():
 		pulse.kill()
 	pulse_progress = 1.0
+	obstacles.clear()
+	for cell in crystal_for_arrow.values():
+		obstacles[cell] = true
 	active.assign(range(paths.size()))
 	highlighted = -1
 	moving = -1
@@ -208,7 +80,7 @@ func direction(index: int) -> Vector2i:
 	return (path[-1] - path[-2]).sign()
 
 func occupied() -> Dictionary:
-	var cells := {}
+	var cells := obstacles.duplicate()
 	for index in active:
 		var path: Array = paths[index]
 		for segment in range(1, path.size()):
@@ -222,10 +94,19 @@ func occupied() -> Dictionary:
 	return cells
 
 func can_exit(index: int) -> bool:
+	return has_clear_exit(index, occupied())
+
+func find_hint() -> int:
+	var cells := occupied()
+	for index in active:
+		if has_clear_exit(index, cells):
+			return index
+	return -1
+
+func has_clear_exit(index: int, cells: Dictionary) -> bool:
 	var step := direction(index)
 	var cell: Vector2i = paths[index][-1] + step
-	var cells := occupied()
-	while Rect2i(0, 0, 7, 7).has_point(cell):
+	while playable_cells.has(cell):
 		if cells.has(cell):
 			return false
 		cell += step
@@ -251,10 +132,15 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		animation.tween_method(_update_motion, 0.0, travel, travel / SLITHER_SPEED)
 	await animation.finished
 	if not is_blocked:
-		active.erase(index)
+		remove_arrow(index)
 		release_light(_point(paths[index][-1]))
 	moving = -1
 	queue_redraw()
+
+func remove_arrow(index: int) -> void:
+	active.erase(index)
+	if crystal_for_arrow.has(index):
+		obstacles.erase(crystal_for_arrow[index])
 
 func release_light(origin: Vector2) -> void:
 	if pulse and pulse.is_running():
@@ -272,39 +158,76 @@ func _update_motion(value: float) -> void:
 	motion = value
 	queue_redraw()
 
+func toggle_zoom() -> void:
+	zoom = 2.5 if zoom == 1.0 else 1.0
+	pan = Vector2.ZERO
+	queue_redraw()
+
+func set_pan(value: Vector2) -> void:
+	var limit := size * (zoom - 1.0) / 2.0
+	pan = value.clamp(-limit, limit)
+	queue_redraw()
+
+func focus_hint() -> void:
+	if zoom > 1.0:
+		var target := _point(paths[highlighted][-1])
+		set_pan((size / 2.0 - target) * zoom)
+
 func _gui_input(event: InputEvent) -> void:
-	if moving != -1:
+	if event is InputEventMouseMotion and pointer_down:
+		if zoom > 1.0 and (panning or event.position.distance_to(pointer_start) > 8.0):
+			panning = true
+			set_pan(pan + event.relative)
+			accept_event()
 		return
-	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
-	if not (click or event is InputEventScreenTouch):
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if not event.pressed:
+	if event.pressed:
+		pointer_start = event.position
+		pointer_down = true
+		panning = false
+		accept_event()
 		return
-	var closest := SPACING * 0.4
+	if not pointer_down:
+		return
+	pointer_down = false
+	accept_event()
+	if moving == -1 and not panning and Rect2(Vector2.ZERO, size).has_point(event.position):
+		var center := size / 2.0
+		select_at((event.position - center - pan) / zoom + center)
+
+func select_at(location: Vector2) -> void:
+	var closest := spacing * 0.44
 	var selected := -1
 	for index in active:
 		var path: Array = paths[index]
 		for segment in range(1, path.size()):
 			var a := _point(path[segment - 1])
 			var b := _point(path[segment])
-			var distance: float = Geometry2D.get_closest_point_to_segment(event.position, a, b).distance_to(event.position)
+			var distance := Geometry2D.get_closest_point_to_segment(location, a, b).distance_to(location)
 			if distance < closest:
 				closest = distance
 				selected = index
 	if selected >= 0:
-		accept_event()
 		path_selected.emit(selected)
 
 func _point(cell: Vector2i) -> Vector2:
-	return ORIGIN + Vector2(cell) * SPACING
+	return origin + Vector2(cell) * spacing
 
 func _draw() -> void:
-	for y in range(7):
-		for x in range(7):
-			draw_circle(_point(Vector2i(x, y)), 2.5, GRID, true, -1.0, true)
+	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
+	for cell: Vector2i in playable_cells:
+		draw_circle(_point(cell), minf(2.5, spacing * 0.13), GRID, true, -1.0, true)
+	for cell: Vector2i in obstacles:
+		var point := _point(cell)
+		var radius := spacing * 0.32
+		var stone := PackedVector2Array([point + Vector2(0, -radius), point + Vector2(radius, 0),
+			point + Vector2(0, radius), point + Vector2(-radius, 0)])
+		draw_colored_polygon(stone, Color("#a4a3d4"))
+		draw_line(stone[0], stone[2], Color("#55578f"), 1.5, true)
 	if pulse_progress < 1.0:
 		var flare := Color(Color("#fcca8b"), (1.0 - pulse_progress) * 0.85)
-		var radius := lerpf(7.0, 48.0, pulse_progress)
+		var radius := lerpf(0.12, 0.8, pulse_progress) * minf(spacing, 60.0)
 		draw_arc(pulse_origin, radius, 0.0, TAU, 40, flare, 2.0, true)
 		for ray in range(6):
 			var direction := Vector2.from_angle(ray * TAU / 6.0)
@@ -321,18 +244,26 @@ func _draw_path(index: int) -> void:
 	if index == moving:
 		if blocked:
 			color = Color("#ff9685")
-			offset = heading * sin(motion * PI) * 10.0
+			offset = heading * sin(motion * PI) * minf(10.0, spacing * 0.18)
 	var points := PackedVector2Array()
 	for cell in paths[index]:
 		points.append(_point(cell) + offset)
 	if index == moving and not blocked and motion > 0.0:
 		points = _slither_points(points, heading, motion)
-	draw_polyline(points, color, 5.0, true)
+	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
+	var head_size := minf(8.0, spacing * 0.36)
+	draw_polyline(points, color, stroke, true)
 	for point in points:
-		draw_circle(point, 2.5, color, true, -1.0, true)
-	var tip := points[-1] + heading * 8.0
-	var wing := heading.orthogonal() * 8.0
-	draw_colored_polygon(PackedVector2Array([tip, points[-1] - heading * 6.0 + wing, points[-1] - heading * 6.0 - wing]), color)
+		draw_circle(point, stroke / 2.0, color, true, -1.0, true)
+	if crystal_for_arrow.has(index):
+		var tail := points[0]
+		var radius := minf(6.0, spacing * 0.34)
+		draw_colored_polygon(PackedVector2Array([tail + Vector2(0, -radius),
+			tail + Vector2(radius, 0), tail + Vector2(0, radius), tail + Vector2(-radius, 0)]),
+			Color("#a4a3d4"))
+	var tip := points[-1] + heading * head_size
+	var wing := heading.orthogonal() * head_size
+	draw_colored_polygon(PackedVector2Array([tip, points[-1] - heading * head_size * 0.75 + wing, points[-1] - heading * head_size * 0.75 - wing]), color)
 
 func _slither_points(path: PackedVector2Array, heading: Vector2, travel: float) -> PackedVector2Array:
 	# Advance the tail by the same distance as the head, retaining the bends between them.

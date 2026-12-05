@@ -1,4 +1,4 @@
-name: Android preview
+name: Android release
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.6.1
-      APK: afterglow-android-v0.1.15.apk
+      APK: afterglow-android-v1.0.0.apk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -82,7 +82,7 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $expected_signer" "$RUNNER_TEMP/signature"
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.darkmao0520.afterglow' versionCode='16' versionName='0.1.15'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.darkmao0520.afterglow' versionCode='17' versionName='1.0.0'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
       - name: Upload signed test APK
         if: github.ref != 'refs/heads/main'
@@ -93,11 +93,11 @@ jobs:
             ${{ runner.temp }}/${{ env.APK }}
             ${{ runner.temp }}/signature
           if-no-files-found: error
-      - name: Publish GitHub prerelease
+      - name: Publish GitHub release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.1.15-android "$RUNNER_TEMP/$APK" \
-            --target "$GITHUB_SHA" --prerelease --title "Afterglow 0.1.15 · Android preview" \
-            --notes "Six new puzzles extend the trail from Ember Gate to Daybreak. Clear Level 4 to unlock Level 5 and continue through Level 10. This APK supports in-place updates from previews signed with the persistent Afterglow key."
+          gh release create v1.0.0-android "$RUNNER_TEMP/$APK" \
+            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.0 · Android" \
+            --notes "Afterglow 1.0 introduces a 100-level campaign with boards from 2×2 to 32×32. Later puzzles add crystal obstacles and shaped boards. The Levels screen now has pagination, and larger boards support zoom and drag. This APK supports in-place updates from previews signed with the persistent Afterglow key."

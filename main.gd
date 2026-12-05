@@ -6,10 +6,7 @@ const MUSIC = preload("res://audio/afterglow.ogg")
 const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
-const LEVEL_NAMES = [
-	"First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate", "Moonrise",
-	"Starfall", "Lantern Grove", "Violet Passage", "Aurora Reach", "Daybreak"
-]
+const LEVELS_PER_PAGE = 12
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -32,6 +29,7 @@ var hearts: Label
 var hint: Button
 var life := 3
 var level_index := 0
+var levels: Array = []
 var progress := ConfigFile.new()
 var finished := false
 
@@ -58,6 +56,7 @@ func _ready() -> void:
 	lighting.resized.connect(update_atmosphere_size)
 	update_atmosphere_size()
 
+	levels = JSON.parse_string(FileAccess.get_file_as_string("res://levels.json"))
 	progress.load("user://progress.cfg")
 	music_player.stream = MUSIC.duplicate()
 	music_player.stream.loop = true
@@ -67,7 +66,7 @@ func _ready() -> void:
 	sound_player.volume_db = -10.0
 	add_child(sound_player)
 	sync_music()
-	while level_index + 1 < Board.LEVELS.size() and is_cleared(level_index):
+	while level_index + 1 < levels.size() and is_cleared(level_index):
 		level_index += 1
 	show_home()
 
@@ -174,8 +173,12 @@ func show_home() -> void:
 
 	show_navigation("Home")
 
-func show_levels() -> void:
+func show_levels(page_index := -1) -> void:
 	new_page(true)
+	if page_index < 0:
+		page_index = floori(float(level_index) / LEVELS_PER_PAGE)
+	var first := page_index * LEVELS_PER_PAGE
+	var last := mini(first + LEVELS_PER_PAGE, levels.size())
 	var back := action("←", Rect2(30, 28, 54, 52), show_home)
 	back.tooltip_text = "Home"
 	back.add_theme_font_size_override("font_size", 26)
@@ -183,21 +186,22 @@ func show_levels() -> void:
 	caption("Levels", Rect2(158, 31, 164, 46), 24, PLUM, true)
 
 	var column_count := 3
-	var row_count := ceili(float(Board.LEVELS.size()) / column_count)
 	var tile_size := Vector2(116, 109)
 	var gap := 14.0
-	panel(Rect2(30, 106, 420, row_count * (tile_size.y + gap) + 34), Color("#fffbf3"), 26, BORDER)
-	for index in range(Board.LEVELS.size()):
+	panel(Rect2(30, 106, 420, 604), Color("#fffbf3"), 26, BORDER)
+	for index in range(first, last):
 		var complete := is_cleared(index)
 		var locked := index > 0 and not is_cleared(index - 1)
 		var current := index == level_index and not complete
 		var fill := MINT if complete else CORAL if current else LILAC
 		var ink := Color.WHITE if current else PLUM
-		var position := Vector2(52, 130) + Vector2(index % column_count, floori(float(index) / column_count)) * (tile_size + Vector2.ONE * gap)
+		var slot := index - first
+		var position := Vector2(52, 130) + Vector2(slot % column_count, floori(float(slot) / column_count)) * (tile_size + Vector2.ONE * gap)
 		var tile := action(str(index + 1), Rect2(position, tile_size), open_level.bind(index),
 			false, fill, ink)
 		tile.disabled = locked
-		tile.tooltip_text = "%s · %s" % [LEVEL_NAMES[index],
+		var edge := int(levels[index]["size"])
+		tile.tooltip_text = "%s · %d×%d · %s" % [difficulty(index + 1), edge, edge,
 			"Completed" if complete else "Locked" if locked else "Play"]
 		tile.add_theme_font_size_override("font_size", 30)
 		tile.add_theme_color_override("font_disabled_color", MUTED)
@@ -214,7 +218,23 @@ func show_levels() -> void:
 			style.shadow_offset = Vector2(0, 3)
 			tile.add_theme_stylebox_override(state, style)
 		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink))
+	var previous := action("‹", Rect2(68, 645, 52, 45), show_levels.bind(page_index - 1))
+	previous.disabled = first == 0
+	previous.tooltip_text = "Previous levels"
+	caption("%d – %d" % [first + 1, last], Rect2(130, 645, 220, 45), 21, PLUM, true)
+	var next := action("›", Rect2(360, 645, 52, 45), show_levels.bind(page_index + 1))
+	next.disabled = last == levels.size()
+	next.tooltip_text = "Next levels"
 	show_navigation("Levels")
+
+func difficulty(number: int) -> String:
+	if number <= 20:
+		return "Easy"
+	if number <= 50:
+		return "Medium"
+	if number <= 79:
+		return "Hard"
+	return "Nightmare"
 
 func draw_level_status(tile: Button, complete: bool, locked: bool, ink: Color) -> void:
 	var center := Vector2(tile.size.x / 2.0, tile.size.y - 30.0)
@@ -425,12 +445,23 @@ func start_level() -> void:
 	hint.tooltip_text = "Hint"
 
 	board = Board.new()
-	board.paths = Board.LEVELS[level_index]
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
 	anchor_vertically(board, 0.5, -216.0)
 	board.path_selected.connect(choose_path)
-	board.reset()
+	board.configure(levels[level_index])
+	if board.grid_size >= 13:
+		var zoom_button := action("+", Rect2(331, 116, 50, 46), Callable())
+		zoom_button.tooltip_text = "Zoom in, then drag to pan"
+		zoom_button.pressed.connect(func():
+			board.toggle_zoom()
+			zoom_button.text = "−" if board.zoom > 1.0 else "+"
+		)
+	if not board.obstacles.is_empty():
+		var tip := caption("Clear marked arrows to break crystals.", Rect2(24, 0, 432, 35), 18, CREAM, true)
+		tip.add_theme_color_override("font_outline_color", PLUM)
+		tip.add_theme_constant_override("outline_size", 4)
+		anchor_vertically(tip, 0.5, 234.0)
 
 	update_hud()
 
@@ -440,11 +471,11 @@ func update_hud() -> void:
 func show_hint() -> void:
 	if finished or board.moving != -1:
 		return
-	for index in board.active:
-		if board.can_exit(index):
-			board.highlighted = index
-			board.queue_redraw()
-			return
+	var index: int = board.find_hint()
+	if index >= 0:
+		board.highlighted = index
+		board.focus_hint()
+		board.queue_redraw()
 
 func choose_path(index: int) -> void:
 	if finished or board.moving != -1:
@@ -483,7 +514,7 @@ func end_level(won: bool) -> void:
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
-	if won and level_index + 1 < Board.LEVELS.size():
+	if won and level_index + 1 < levels.size():
 		next_label = "Level %d  →" % (level_index + 2)
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
