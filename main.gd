@@ -1,7 +1,7 @@
 extends Control
 
 const Board = preload("res://board.gd")
-const LEVEL_NAMES = ["First Light", "Sunset Bend"]
+const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -29,8 +29,8 @@ func _ready() -> void:
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	progress.load("user://progress.cfg")
-	if is_cleared(0):
-		level_index = 1
+	while level_index + 1 < Board.LEVELS.size() and is_cleared(level_index):
+		level_index += 1
 	show_home()
 
 func is_cleared(index: int) -> bool:
@@ -131,24 +131,32 @@ func show_home() -> void:
 	var stage_name := caption(LEVEL_NAMES[level_index], Rect2(15, 342, 390, 70), 40, CREAM, true)
 	stage_name.reparent(artwork, false)
 
-	if is_cleared(0):
-		var other := 1 - level_index
-		var switch_level := action(str(other + 1), Rect2(283, 0, 50, 50), func(): select_level(other))
-		switch_level.tooltip_text = "Select Level %d" % (other + 1)
-		anchor_vertically(switch_level, 1.0, -168.0)
+	var badge_width := 68.0
+	var gap := 16.0
+	var row_width := Board.LEVELS.size() * badge_width + (Board.LEVELS.size() - 1) * gap
+	for index in range(Board.LEVELS.size()):
+		var unlocked := index == 0 or is_cleared(index - 1)
+		var complete := is_cleared(index)
+		var label := str(index + 1) + (" ✓" if complete else "")
+		var fill := MINT if complete else PEACH if index == level_index else LILAC
+		var left := (page.size.x - row_width) / 2.0 + index * (badge_width + gap)
+		var badge := action(label, Rect2(left, 0, badge_width, 58), open_level.bind(index),
+			false, fill, PLUM)
+		badge.disabled = not unlocked
+		badge.tooltip_text = "Level %d · %s" % [index + 1,
+			"Completed" if complete else "Play" if unlocked else "Locked"]
+		anchor_vertically(badge, 1.0, -172.0)
 
-	var badge := panel(Rect2(211, 0, 58, 58), accent, 29)
-	anchor_vertically(badge, 1.0, -172.0)
-	var level := caption("✓" if is_cleared(level_index) else str(level_index + 1), Rect2(211, 0, 58, 58), 24, PLUM, true)
-	anchor_vertically(level, 1.0, -172.0)
 	var play := action("▶", Rect2(48, 0, 384, 76), start_level, true)
 	play.tooltip_text = ("Replay Level %d" if is_cleared(level_index) else "Play Level %d") % (level_index + 1)
 	play.add_theme_font_size_override("font_size", 30)
 	anchor_vertically(play, 1.0, -100.0)
 
-func select_level(index: int) -> void:
+func open_level(index: int) -> void:
+	if index > 0 and not is_cleared(index - 1):
+		return
 	level_index = index
-	show_home()
+	start_level()
 
 func draw_home_art(art: Control) -> void:
 	var sun := Vector2(252, 158)
@@ -213,8 +221,7 @@ func start_level() -> void:
 	hint.tooltip_text = "Hint"
 
 	board = Board.new()
-	if level_index == 1:
-		board.paths = Board.LEVEL_TWO
+	board.paths = Board.LEVELS[level_index]
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
 	anchor_vertically(board, 0.5, -216.0)
@@ -265,11 +272,9 @@ func end_level(won: bool) -> void:
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
-	if won and level_index == 0:
-		next_label = "Level 2  →"
-		next_action = func():
-			level_index = 1
-			start_level()
+	if won and level_index + 1 < Board.LEVELS.size():
+		next_label = "Level %d  →" % (level_index + 2)
+		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
 	anchor_vertically(next, 0.5, -4.0)
 	status.text = ""

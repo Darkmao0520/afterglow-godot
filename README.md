@@ -1,8 +1,8 @@
 # Afterglow
 
-Afterglow is a portrait arrow puzzle built with Godot 4. Clear First Light to unlock Sunset Bend, an eleven-arrow puzzle.
+Afterglow is a portrait arrow puzzle built with Godot 4. Clear First Light to unlock Sunset Bend, then Twilight Crossing.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v0.1.5-android/afterglow-android-v0.1.5.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v0.1.6-android/afterglow-android-v0.1.6.apk)**
 
 ## Run locally
 
@@ -10,7 +10,7 @@ Afterglow is a portrait arrow puzzle built with Godot 4. Clear First Light to un
 2. In the Project Manager, import `project.godot`.
 3. Press F6 if opening the main scene directly, or F5 to run the project.
 
-Tap or click an arrow to send it in the direction of its tip. If another path blocks its exit, you lose a life. Clear the board within three lives. A hint highlights an arrow you can safely remove. The game saves completion for both levels locally.
+Tap or click an arrow to send it in the direction of its tip. If another path blocks its exit, you lose a life. Clear the board within three lives. A hint highlights an arrow you can safely remove. The game saves level completion locally and marks cleared levels with a check.
 
 ## Source
 
@@ -20,7 +20,7 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 ## Android preview
 
-Download the APK from the [Android prerelease](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v0.1.5-android)
+Download the APK from the [Android prerelease](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v0.1.6-android)
 and open it on an Android device to install. The preview supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
