@@ -6,7 +6,10 @@ const MUSIC = preload("res://audio/afterglow.ogg")
 const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
-const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate"]
+const LEVEL_NAMES = [
+	"First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate", "Moonrise",
+	"Starfall", "Lantern Grove", "Violet Passage", "Aurora Reach", "Daybreak"
+]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")

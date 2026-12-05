@@ -1,8 +1,8 @@
 # Afterglow
 
-Afterglow is a portrait arrow puzzle built with Godot 4. Follow the puzzle trail from First Light through Ember Gate to restore light to a fading world.
+Afterglow is a portrait arrow puzzle built with Godot 4. Follow ten puzzles from First Light through Daybreak to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v0.1.14-android/afterglow-android-v0.1.14.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v0.1.15-android/afterglow-android-v0.1.15.apk)**
 
 ## Run locally
 
@@ -20,7 +20,7 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 ## Android preview
 
-Download the APK from the [Android prerelease](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v0.1.14-android)
+Download the APK from the [Android prerelease](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v0.1.15-android)
 and open it on an Android device to install. The preview supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
