@@ -77,6 +77,10 @@ func direction(index: int) -> Vector2i:
 func occupied() -> Dictionary:
 	var cells := obstacles.duplicate()
 	for index in active:
+		if animations.has(index) and not animations[index]["blocked"]:
+			if crystal_for_arrow.has(index):
+				cells.erase(crystal_for_arrow[index])
+			continue
 		var path: Array = paths[index]
 		for segment in range(1, path.size()):
 			var cell: Vector2i = path[segment - 1]

@@ -7,6 +7,7 @@ const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
 const LEVELS_PER_PAGE = 12
+const PLAYABLE_LEVEL_LIMIT = 9
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -68,7 +69,7 @@ func _ready() -> void:
 	sound_player.volume_db = -10.0
 	add_child(sound_player)
 	sync_music()
-	while level_index + 1 < levels.size() and is_cleared(level_index):
+	while level_index + 1 < mini(levels.size(), PLAYABLE_LEVEL_LIMIT) and is_cleared(level_index):
 		level_index += 1
 	show_home()
 
@@ -90,6 +91,10 @@ func layout_board() -> void:
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
+
+func is_level_locked(index: int) -> bool:
+	return index < 0 or index >= mini(levels.size(), PLAYABLE_LEVEL_LIMIT) or (
+		index > 0 and not is_cleared(index - 1))
 
 func box(fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -216,8 +221,8 @@ func show_levels(page_index := -1) -> void:
 	var gap := 14.0
 	var container := panel(Rect2(30, 106, 420, 604), Color("#fffbf3"), 26, BORDER)
 	for index in range(first, last):
-		var complete := is_cleared(index)
-		var locked := index > 0 and not is_cleared(index - 1)
+		var locked := is_level_locked(index)
+		var complete := not locked and is_cleared(index)
 		var current := index == level_index and not complete
 		var fill := MINT if complete else CORAL if current else LILAC
 		var ink := Color.WHITE if current else PLUM
@@ -323,7 +328,7 @@ func draw_navigation_icon(tab: Button, label: String) -> void:
 			tab.draw_arc(center, 8.0, 0.0, TAU, 36, PLUM, 5.0, true)
 
 func open_level(index: int) -> void:
-	if index > 0 and not is_cleared(index - 1):
+	if is_level_locked(index):
 		return
 	level_index = index
 	start_level()
@@ -571,7 +576,7 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
-	if won and level_index + 1 < levels.size():
+	if won and level_index + 1 < mini(levels.size(), PLAYABLE_LEVEL_LIMIT):
 		next_label = "Level %d  →" % (level_index + 2)
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
