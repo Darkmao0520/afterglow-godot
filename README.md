@@ -23,4 +23,22 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 Download the APK from the [Android prerelease](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v0.1.4-android)
 and open it on an Android device to install. The preview supports ARM64 devices and x86-64 emulators.
 
-To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. The preview build uses a debug signing key. Android requires a matching signing key for in-place updates.
+To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
+
+### Signing Android previews
+
+GitHub Actions signs previews with one persistent PKCS#12 keystore. Keep the keystore and its password backed up securely. Generate them once outside the checkout, with the alias `afterglow`:
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore /secure/path/afterglow-signing.p12 \
+  -alias afterglow -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Afterglow"
+```
+
+From the repository, a maintainer with Actions secret write access can upload the key and enter its password at the hidden prompt:
+
+```sh
+base64 < /secure/path/afterglow-signing.p12 | tr -d '\n' | gh secret set AFTERGLOW_KEYSTORE_BASE64
+gh secret set AFTERGLOW_KEYSTORE_PASSWORD
+```
+
+Reuse those secrets for future previews and increase the Android version code for each release. A device switching from an older preview signed with a different key must uninstall that preview once, which removes local progress.

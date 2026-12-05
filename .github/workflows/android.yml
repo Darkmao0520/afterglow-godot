@@ -46,31 +46,58 @@ jobs:
           mkdir -p "$templates"
           unzip -p "$RUNNER_TEMP/templates.tpz" templates/android_debug.apk > "$templates/android_debug.apk"
       - name: Export and verify Android APK
+        env:
+          AFTERGLOW_KEYSTORE_BASE64: ${{ secrets.AFTERGLOW_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: afterglow
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: ${{ secrets.AFTERGLOW_KEYSTORE_PASSWORD }}
         run: |
+          if [[ -z "$AFTERGLOW_KEYSTORE_BASE64" || -z "$GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD" ]]; then
+            echo "::error::Configure the Afterglow Android signing secrets listed in README.md."
+            exit 1
+          fi
+
+          umask 077
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/afterglow-signing.p12"
+          trap 'rm -f "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"' EXIT
+          printf '%s' "$AFTERGLOW_KEYSTORE_BASE64" | base64 --decode > "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          unset AFTERGLOW_KEYSTORE_BASE64
+
+          keytool -exportcert -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
+            -alias "$GODOT_ANDROID_KEYSTORE_DEBUG_USER" \
+            -storepass:env GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD -file "$RUNNER_TEMP/afterglow-cert.der"
+          expected_signer=$(sha256sum "$RUNNER_TEMP/afterglow-cert.der" | cut -d ' ' -f 1)
+
           xdg_config="${XDG_CONFIG_HOME:-$HOME/.config}"
           mkdir -p "$xdg_config/godot"
-          keystore="$RUNNER_TEMP/afterglow-debug.keystore"
-          keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
-            -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
           cat > "$xdg_config/godot/editor_settings-4.6.tres" <<SETTINGS
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/debug_keystore = "$keystore"
           SETTINGS
           "$RUNNER_TEMP/godot" --headless --editor --import --path . --quit
           "$RUNNER_TEMP/godot" --headless --path . --export-debug Android "$RUNNER_TEMP/$APK"
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose "$RUNNER_TEMP/$APK"
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/signature"
+          grep -Fx "Signer #1 certificate SHA-256 digest: $expected_signer" "$RUNNER_TEMP/signature"
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.darkmao0520.afterglow' versionCode='5' versionName='0.1.4'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
+      - name: Upload signed test APK
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK }}
+          path: |
+            ${{ runner.temp }}/${{ env.APK }}
+            ${{ runner.temp }}/signature
+          if-no-files-found: error
       - name: Publish GitHub prerelease
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create v0.1.4-android "$RUNNER_TEMP/$APK" \
             --target "$GITHUB_SHA" --prerelease --title "Afterglow 0.1.4 · Android preview" \
-            --notes "The home and gameplay screens now anchor controls to the top and bottom, with centered artwork and puzzle areas. This APK uses a new debug signing key. Android requires uninstalling the previous preview before installing this APK. Uninstalling removes locally saved progress."
+            --notes "The home and gameplay screens now anchor controls to the top and bottom, with centered artwork and puzzle areas. This preview starts using the persistent Afterglow signing key. Switching from a preview signed with an older key requires uninstalling it, which removes local progress. Later previews signed with this key support in-place updates."

@@ -1,1 +1,4 @@
 .godot/
+*.p12
+*.jks
+*.keystore
