@@ -7,6 +7,7 @@ const SLITHER_SPEED = 960.0
 
 var paths: Array = []
 var grid_dimensions := Vector2i(2, 2)
+var show_gap_dots := false
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
 var spacing: float
@@ -27,6 +28,7 @@ func configure(level: Dictionary) -> void:
 	paths.clear()
 	crystal_for_arrow.clear()
 	grid_dimensions = Vector2i(int(level["width"]), int(level["height"]))
+	show_gap_dots = level.get("gap_dots", false)
 	for point in level["obstacles"]:
 		crystal_for_arrow[int(point[2])] = Vector2i(int(point[0]), int(point[1]))
 	for route in level["paths"]:
@@ -253,6 +255,14 @@ func _point(cell: Vector2i) -> Vector2:
 
 func _draw() -> void:
 	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
+	if show_gap_dots:
+		var cells := occupied()
+		var radius := minf(3.0, spacing * 0.085)
+		for y in range(grid_dimensions.y):
+			for x in range(grid_dimensions.x):
+				var cell := Vector2i(x, y)
+				if not cells.has(cell):
+					draw_circle(_point(cell), radius, Color("#dbc3ff80"), true, -1.0, true)
 	for cell: Vector2i in obstacles:
 		var point := _point(cell)
 		var radius := spacing * 0.32
