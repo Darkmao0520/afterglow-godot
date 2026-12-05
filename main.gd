@@ -5,6 +5,7 @@ const AFTERGLOW = preload("res://afterglow.gdshader")
 const MUSIC = preload("res://audio/afterglow.ogg")
 const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
+const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
 const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
@@ -15,10 +16,11 @@ const MUTED = Color("#70556a")
 const LILAC = Color("#eadcf8")
 const MINT = Color("#88f1cb")
 
-var bold_font := FontVariation.new()
+var interface_font := FontVariation.new()
 var music_player := AudioStreamPlayer.new()
 var sound_player := AudioStreamPlayer.new()
-var background: ColorRect
+var background: TextureRect
+var lighting: ColorRect
 var atmosphere := ShaderMaterial.new()
 var light_tween: Tween
 var page: Control
@@ -30,26 +32,31 @@ var life := 3
 var level_index := 0
 var progress := ConfigFile.new()
 var finished := false
-var accent := LILAC
 
 func _ready() -> void:
 	theme = Theme.new()
-	var body_font := FontVariation.new()
-	body_font.base_font = NUNITO
-	body_font.variation_opentype = {"wght": 500}
-	theme.default_font = body_font
-	bold_font.base_font = NUNITO
-	bold_font.variation_opentype = {"wght": 800}
-	background = ColorRect.new()
-	background.color = CREAM
+	interface_font.base_font = NUNITO
+	interface_font.variation_opentype = {"wght": 750}
+	theme.default_font = interface_font
+	background = TextureRect.new()
+	background.texture = BACKGROUND_IMAGE
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 	atmosphere.shader = AFTERGLOW
-	background.resized.connect(update_atmosphere_size)
+	lighting = ColorRect.new()
+	lighting.material = atmosphere
+	lighting.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lighting.hide()
+	add_child(lighting)
+	lighting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lighting.resized.connect(update_atmosphere_size)
 	update_atmosphere_size()
+
 	progress.load("user://progress.cfg")
-	accent = MINT if progress.get_value("settings", "mint_accent", false) else LILAC
 	music_player.stream = MUSIC.duplicate()
 	music_player.stream.loop = true
 	music_player.volume_db = -17.0
@@ -63,7 +70,7 @@ func _ready() -> void:
 	show_home()
 
 func update_atmosphere_size() -> void:
-	atmosphere.set_shader_parameter("viewport_size", background.size)
+	atmosphere.set_shader_parameter("viewport_size", lighting.size)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
@@ -93,8 +100,6 @@ func caption(value: String, rect: Rect2, font_size: int, color: Color, centered 
 	label.text = value
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_font_size_override("font_size", font_size)
-	if font_size >= 24:
-		label.add_theme_font_override("font", bold_font)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if centered:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -109,13 +114,12 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false, cu
 	if custom_fill.a > 0.0:
 		fill = custom_fill
 		ink = custom_ink
-	button.add_theme_font_override("font", bold_font)
 	button.add_theme_font_size_override("font_size", 19)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, ink)
 	button.add_theme_stylebox_override("normal", box(fill, 15, BORDER if custom_fill.a == 0.0 else Color.TRANSPARENT))
-	button.add_theme_stylebox_override("hover", box(fill.lightened(0.12), 15, accent))
-	button.add_theme_stylebox_override("pressed", box(fill.darkened(0.1), 15, accent))
+	button.add_theme_stylebox_override("hover", box(fill.lightened(0.12), 15, BORDER))
+	button.add_theme_stylebox_override("pressed", box(fill.darkened(0.1), 15, BORDER))
 	button.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 15, PLUM))
 	if callback.is_valid():
 		button.pressed.connect(callback)
@@ -130,7 +134,7 @@ func anchor_vertically(control: Control, edge: float, top: float) -> void:
 func new_page(full_height := false) -> void:
 	if light_tween and light_tween.is_running():
 		light_tween.kill()
-	background.material = null
+	lighting.hide()
 	if is_instance_valid(page):
 		remove_child(page)
 		page.queue_free()
@@ -147,7 +151,9 @@ func new_page(full_height := false) -> void:
 
 func show_home() -> void:
 	new_page(true)
-	var title := caption("Afterglow", Rect2(30, 0, 420, 88), 64, PLUM, true)
+	var title := caption("Afterglow", Rect2(30, 0, 420, 88), 64, CREAM, true)
+	title.add_theme_color_override("font_outline_color", PLUM)
+	title.add_theme_constant_override("outline_size", 5)
 	anchor_vertically(title, 0.5, -354.0)
 
 	var artwork := panel(Rect2(30, 0, 420, 435), PLUM, 32)
@@ -319,7 +325,7 @@ func show_settings() -> void:
 	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
-	panel(Rect2(26, 103, 428, 604), Color("#fffbf3"), 26, BORDER)
+	panel(Rect2(26, 103, 428, 492), Color("#fffbf3"), 26, BORDER)
 	setting_toggle("Music", "music", 121, true)
 	setting_toggle("Sound", "sound", 197, true)
 	setting_toggle("Vibration", "vibration", 273, false)
@@ -332,11 +338,6 @@ func show_settings() -> void:
 	unavailable_setting("Restore Purchases", "restore", 438, "Purchases are unavailable in this preview")
 	unavailable_setting("Remove Ads", "ads", 514, "Afterglow currently has no ads")
 
-	caption("Interface accent", Rect2(44, 593, 392, 30), 19, MUTED)
-	action("Lilac", Rect2(44, 632, 188, 53), func(): set_accent(LILAC), false,
-		LILAC if accent == LILAC else PEACH, PLUM)
-	action("Mint", Rect2(248, 632, 188, 53), func(): set_accent(MINT), false,
-		MINT if accent == MINT else PEACH, PLUM)
 	show_navigation("Settings")
 
 func unavailable_setting(label: String, key: String, y: float, message: String) -> void:
@@ -408,7 +409,7 @@ func draw_setting_toggle(toggle: Button) -> void:
 	toggle.draw_style_box(box(fill, 21), Rect2(Vector2.ZERO, toggle.size))
 	var knob_x := toggle.size.x - 21.0 if enabled else 21.0
 	toggle.draw_circle(Vector2(knob_x, 21.0), 15.0, Color.WHITE, true, -1.0, true)
-	toggle.draw_string(bold_font, Vector2(17 if enabled else 50, 26),
+	toggle.draw_string(interface_font, Vector2(17 if enabled else 50, 26),
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 func sync_music() -> void:
@@ -418,23 +419,19 @@ func sync_music() -> void:
 	else:
 		music_player.stop()
 
-func set_accent(color: Color) -> void:
-	accent = color
-	progress.set_value("settings", "mint_accent", accent == MINT)
-	progress.save("user://progress.cfg")
-	show_settings()
-
 func start_level() -> void:
 	new_page(true)
 	atmosphere.set_shader_parameter("restored_light", 0.0)
-	background.material = atmosphere
+	lighting.show()
 	life = 3
 	finished = false
 	action("←", Rect2(32, 33, 50, 46), show_home)
-	caption("Level %d" % (level_index + 1), Rect2(129, 29, 222, 55), 25, CORAL, true)
+	panel(Rect2(165, 31, 150, 49), CREAM, 22)
+	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
 	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
 	panel(Rect2(32, 100, 416, 1), BORDER, 0)
-	hearts = caption("", Rect2(32, 117, 220, 44), 27, CORAL)
+	panel(Rect2(32, 117, 130, 44), CREAM, 19)
+	hearts = caption("", Rect2(32, 117, 130, 44), 27, CORAL, true)
 	hint = action("✦", Rect2(398, 117, 50, 45), show_hint)
 	hint.tooltip_text = "Hint"
 
@@ -446,7 +443,9 @@ func start_level() -> void:
 	board.path_selected.connect(choose_path)
 	board.reset()
 
-	status = caption("", Rect2(32, 0, 416, 36), 18, CORAL, true)
+	status = caption("", Rect2(32, 0, 416, 36), 20, CREAM, true)
+	status.add_theme_color_override("font_outline_color", PLUM)
+	status.add_theme_constant_override("outline_size", 5)
 	anchor_vertically(status, 1.0, -60.0)
 	update_hud()
 
