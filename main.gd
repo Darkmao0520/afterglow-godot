@@ -76,14 +76,13 @@ func update_atmosphere_size() -> void:
 		layout_board()
 
 func layout_board() -> void:
-	var edge := minf(lighting.size.y * 0.70, lighting.size.x - 16.0)
-	# Keep the centered board below the top controls even on wider screens.
-	edge = minf(edge, lighting.size.y - 344.0)
-	board.size = Vector2.ONE * edge
-	board.position.x = (page.size.x - edge) / 2.0
-	anchor_vertically(board, 0.5, -edge / 2.0)
+	var width := minf(lighting.size.y * 0.70, lighting.size.x - 16.0)
+	var height := minf(width * 1.20, lighting.size.y - 296.0)
+	board.size = Vector2(width, height)
+	board.position.x = (page.size.x - width) / 2.0
+	anchor_vertically(board, 0.5, -height / 2.0)
 	board.update_grid_geometry()
-	atmosphere.set_shader_parameter("board_half_size", edge / 2.0)
+	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
@@ -144,6 +143,12 @@ func anchor_vertically(control: Control, edge: float, top: float) -> void:
 	control.set_anchor_and_offset(SIDE_BOTTOM, edge, top + height)
 	control.set_anchor_and_offset(SIDE_TOP, edge, top)
 
+func center_panel_contents(container: Panel) -> void:
+	var center_y := container.get_rect().get_center().y
+	for index in range(container.get_index(), page.get_child_count()):
+		var child := page.get_child(index) as Control
+		anchor_vertically(child, 0.5, child.position.y - center_y)
+
 func new_page(full_height := false) -> void:
 	if light_tween and light_tween.is_running():
 		light_tween.kill()
@@ -200,7 +205,7 @@ func show_levels(page_index := -1) -> void:
 	var column_count := 3
 	var tile_size := Vector2(116, 109)
 	var gap := 14.0
-	panel(Rect2(30, 106, 420, 604), Color("#fffbf3"), 26, BORDER)
+	var container := panel(Rect2(30, 106, 420, 604), Color("#fffbf3"), 26, BORDER)
 	for index in range(first, last):
 		var complete := is_cleared(index)
 		var locked := index > 0 and not is_cleared(index - 1)
@@ -237,6 +242,7 @@ func show_levels(page_index := -1) -> void:
 	var next := action("›", Rect2(360, 645, 52, 45), show_levels.bind(page_index + 1))
 	next.disabled = last == levels.size()
 	next.tooltip_text = "Next levels"
+	center_panel_contents(container)
 	show_navigation("Levels")
 
 func difficulty(number: int) -> String:
@@ -346,7 +352,7 @@ func show_settings() -> void:
 	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
-	panel(Rect2(26, 103, 428, 492), Color("#fffbf3"), 26, BORDER)
+	var container := panel(Rect2(26, 103, 428, 492), Color("#fffbf3"), 26, BORDER)
 	setting_toggle("Music", "music", 121, true)
 	setting_toggle("Sound", "sound", 197, true)
 	setting_toggle("Vibration", "vibration", 273, false)
@@ -359,6 +365,7 @@ func show_settings() -> void:
 	unavailable_setting("Restore Purchases", "restore", 438, "Purchases are unavailable in this preview")
 	unavailable_setting("Remove Ads", "ads", 514, "Afterglow currently has no ads")
 
+	center_panel_contents(container)
 	show_navigation("Settings")
 
 func unavailable_setting(label: String, key: String, y: float, message: String) -> void:
@@ -450,10 +457,10 @@ func start_level() -> void:
 	panel(Rect2(165, 31, 150, 49), CREAM, 22)
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
 	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
-	panel(Rect2(32, 100, 416, 1), BORDER, 0)
-	panel(Rect2(32, 117, 130, 44), CREAM, 19)
-	hearts = caption("", Rect2(32, 117, 130, 44), 27, CORAL, true)
-	hint = action("✦", Rect2(398, 117, 50, 45), show_hint)
+	panel(Rect2(32, 91, 416, 1), BORDER, 0)
+	panel(Rect2(32, 101, 130, 44), CREAM, 19)
+	hearts = caption("", Rect2(32, 101, 130, 44), 27, CORAL, true)
+	hint = action("✦", Rect2(398, 100, 50, 45), show_hint)
 	hint.tooltip_text = "Hint"
 
 	board = Board.new()
@@ -463,7 +470,7 @@ func start_level() -> void:
 	board.path_selected.connect(choose_path)
 	board.configure(levels[level_index])
 	if board.grid_size >= 13:
-		var zoom_button := action("+", Rect2(331, 116, 50, 46), Callable())
+		var zoom_button := action("+", Rect2(331, 100, 50, 46), Callable())
 		zoom_button.tooltip_text = "Zoom in, then drag to pan"
 		zoom_button.pressed.connect(func():
 			board.toggle_zoom()
@@ -485,9 +492,7 @@ func show_hint() -> void:
 		return
 	var index: int = board.find_hint()
 	if index >= 0:
-		board.highlighted = index
-		board.focus_hint()
-		board.queue_redraw()
+		board.animate_hint(index)
 
 func choose_path(index: int) -> void:
 	if finished or board.moving != -1:

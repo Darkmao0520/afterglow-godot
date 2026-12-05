@@ -11,6 +11,7 @@ var playable_cells: Dictionary = {}
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
 var spacing: float
+var cell_spacing: Vector2
 var origin: Vector2
 var zoom := 1.0
 var pan := Vector2.ZERO
@@ -20,6 +21,8 @@ var panning := false
 
 var active: Array[int] = []
 var highlighted := -1
+var hint_progress := 0.0
+var hint_tween: Tween
 var moving := -1
 var motion := 0.0
 var blocked := false
@@ -60,8 +63,9 @@ func configure(level: Dictionary) -> void:
 	reset()
 
 func update_grid_geometry() -> void:
-	spacing = (size.x - 32.0) / (grid_size - 1)
-	origin = (size - Vector2.ONE * spacing * (grid_size - 1)) / 2.0
+	cell_spacing = (size - Vector2.ONE * 32.0) / (grid_size - 1)
+	spacing = minf(cell_spacing.x, cell_spacing.y)
+	origin = Vector2.ONE * 16.0
 	set_pan(pan)
 
 func reset() -> void:
@@ -74,7 +78,7 @@ func reset() -> void:
 	for cell in crystal_for_arrow.values():
 		obstacles[cell] = true
 	active.assign(range(paths.size()))
-	highlighted = -1
+	clear_hint()
 	moving = -1
 	queue_redraw()
 
@@ -118,7 +122,7 @@ func has_clear_exit(index: int, cells: Dictionary) -> bool:
 func animate_path(index: int, is_blocked: bool) -> void:
 	moving = index
 	blocked = is_blocked
-	highlighted = -1
+	clear_hint()
 	motion = 0.0
 	animation = create_tween()
 	if is_blocked:
@@ -171,6 +175,28 @@ func set_pan(value: Vector2) -> void:
 	pan = value.clamp(-limit, limit)
 	queue_redraw()
 
+func animate_hint(index: int) -> void:
+	clear_hint()
+	highlighted = index
+	focus_hint()
+	hint_tween = create_tween()
+	hint_tween.tween_method(update_hint, 0.0, 1.0, 1.35)
+	hint_tween.finished.connect(func():
+		highlighted = -1
+		queue_redraw()
+	)
+
+func update_hint(value: float) -> void:
+	hint_progress = value
+	queue_redraw()
+
+func clear_hint() -> void:
+	if hint_tween and hint_tween.is_running():
+		hint_tween.kill()
+	highlighted = -1
+	hint_progress = 0.0
+	queue_redraw()
+
 func focus_hint() -> void:
 	if zoom > 1.0:
 		var target := _point(paths[highlighted][-1])
@@ -215,7 +241,7 @@ func select_at(location: Vector2) -> void:
 		path_selected.emit(selected)
 
 func _point(cell: Vector2i) -> Vector2:
-	return origin + Vector2(cell) * spacing
+	return origin + Vector2(cell) * cell_spacing
 
 func _draw() -> void:
 	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
@@ -241,7 +267,10 @@ func _draw_path(index: int) -> void:
 	var offset := Vector2.ZERO
 	var heading := Vector2(direction(index))
 	if index == highlighted:
-		color = Color("#88f1cb")
+		var strength := 1.0 - smoothstep(0.25, 1.0, hint_progress)
+		color = INK.lerp(Color("#88f1cb"), strength)
+		var wiggle := sin(hint_progress * TAU * 4.0) * strength * minf(5.0, spacing * 0.24)
+		offset = heading.orthogonal() * wiggle
 	if index == moving:
 		if blocked:
 			color = Color("#ff9685")
