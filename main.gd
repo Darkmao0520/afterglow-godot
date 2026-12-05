@@ -121,22 +121,24 @@ func new_page(full_height := false) -> void:
 
 func show_home() -> void:
 	new_page(true)
-	caption("Afterglow", Rect2(30, 31, 252, 61), 36, PLUM)
-	var rules := action("?", Rect2(330, 38, 52, 49), show_rules, false, PEACH, PLUM)
-	rules.tooltip_text = "How to play"
-	var settings := action("⚙", Rect2(394, 38, 56, 49), show_settings)
+	var settings := action("⚙", Rect2(30, 28, 54, 52), show_settings)
 	settings.tooltip_text = "Settings"
-	settings.add_theme_font_size_override("font_size", 24)
+	settings.add_theme_font_size_override("font_size", 25)
+	var rules := action("?", Rect2(396, 28, 54, 52), show_rules, false, PEACH, PLUM)
+	rules.tooltip_text = "How to play"
+	rules.add_theme_font_size_override("font_size", 24)
+
+	var title := caption("Afterglow", Rect2(30, 0, 420, 88), 64, PLUM, true)
+	var title_font := FontVariation.new()
+	title_font.base_font = title.get_theme_font("font")
+	title_font.variation_embolden = 1.0
+	title.add_theme_font_override("font", title_font)
+	anchor_vertically(title, 0.5, -310.0)
 
 	var artwork := panel(Rect2(30, 0, 420, 435), PLUM, 32)
-	anchor_vertically(artwork, 0.5, -217.5)
+	anchor_vertically(artwork, 0.5, -247.5)
 	artwork.pivot_offset = artwork.size / 2.0
-	var resize_art := func():
-		var artwork_scale := minf(1.0, artwork.get_parent().size.y * 0.25 / artwork.size.y)
-		artwork.scale = Vector2.ONE * artwork_scale
-	page.resized.connect(resize_art)
-	resize_art.call()
-
+	artwork.scale = Vector2.ONE * 0.74
 	var illustration := Control.new()
 	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	artwork.add_child(illustration)
@@ -144,26 +146,38 @@ func show_home() -> void:
 	var stage_name := caption(LEVEL_NAMES[level_index], Rect2(15, 342, 390, 70), 40, CREAM, true)
 	stage_name.reparent(artwork, false)
 
-	var badge_width := 68.0
-	var gap := 16.0
-	var row_width := Board.LEVELS.size() * badge_width + (Board.LEVELS.size() - 1) * gap
+	var badge_text := "Level %d" % (level_index + 1)
+	var badge_color := PEACH
+	if is_cleared(level_index):
+		badge_text += " ✓"
+		badge_color = MINT
+	anchor_vertically(panel(Rect2(164, 0, 152, 40), badge_color, 20), 0.5, 147.0)
+	anchor_vertically(caption(badge_text, Rect2(164, 0, 152, 40), 19, PLUM, true), 0.5, 147.0)
+
+	var play := action("▶  Replay" if is_cleared(level_index) else "▶  Play",
+		Rect2(62, 0, 356, 70), start_level, true)
+	play.add_theme_font_size_override("font_size", 29)
+	anchor_vertically(play, 0.5, 206.0)
+
+	var levels := action("Levels", Rect2(101, 0, 278, 56), show_levels, false, LILAC, PLUM)
+	levels.add_theme_font_size_override("font_size", 22)
+	anchor_vertically(levels, 0.5, 289.0)
+
+func show_levels() -> void:
+	new_page(true)
+	action("← Home", Rect2(30, 28, 110, 52), show_home)
+	anchor_vertically(caption("Levels", Rect2(30, 0, 420, 66), 44, PLUM, true), 0.5, -225.0)
 	for index in range(Board.LEVELS.size()):
 		var unlocked := index == 0 or is_cleared(index - 1)
 		var complete := is_cleared(index)
-		var label := str(index + 1) + (" ✓" if complete else "")
+		var label := "%d   %s" % [index + 1, LEVEL_NAMES[index]]
+		if complete:
+			label += "   ✓"
 		var fill := MINT if complete else PEACH if index == level_index else LILAC
-		var left := (page.size.x - row_width) / 2.0 + index * (badge_width + gap)
-		var badge := action(label, Rect2(left, 0, badge_width, 58), open_level.bind(index),
-			false, fill, PLUM)
-		badge.disabled = not unlocked
-		badge.tooltip_text = "Level %d · %s" % [index + 1,
-			"Completed" if complete else "Play" if unlocked else "Locked"]
-		anchor_vertically(badge, 1.0, -172.0)
-
-	var play := action("▶", Rect2(48, 0, 384, 76), start_level, true)
-	play.tooltip_text = ("Replay Level %d" if is_cleared(level_index) else "Play Level %d") % (level_index + 1)
-	play.add_theme_font_size_override("font_size", 30)
-	anchor_vertically(play, 1.0, -100.0)
+		var level := action(label, Rect2(60, 0, 360, 58), open_level.bind(index), false, fill, PLUM)
+		level.disabled = not unlocked
+		level.tooltip_text = "Completed" if complete else "Play" if unlocked else "Locked"
+		anchor_vertically(level, 0.5, -132.0 + index * 74.0)
 
 func open_level(index: int) -> void:
 	if index > 0 and not is_cleared(index - 1):
