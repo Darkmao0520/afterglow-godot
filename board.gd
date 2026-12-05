@@ -4,8 +4,8 @@ signal path_selected(index: int)
 
 const SPACING = 60.0
 const ORIGIN = Vector2(36, 36)
-const INK = Color("#43284f")
-const GRID = Color("#dfc5af")
+const INK = Color("#ffe5ac")
+const GRID = Color("#f0bc8959")
 const SLITHER_SPEED = 960.0
 
 # Each path lists its corners from tail to tip.
@@ -51,7 +51,23 @@ const LEVEL_THREE = [
 	[Vector2i(5, 1), Vector2i(5, 3)]
 ]
 
-const LEVELS = [LEVEL, LEVEL_TWO, LEVEL_THREE]
+const LEVEL_FOUR = [
+	[Vector2i(0, 2), Vector2i(0, 0), Vector2i(2, 0)],
+	[Vector2i(3, 0), Vector2i(3, 1), Vector2i(6, 1)],
+	[Vector2i(4, 0), Vector2i(6, 0)],
+	[Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2)],
+	[Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 3), Vector2i(2, 4)],
+	[Vector2i(0, 5), Vector2i(3, 5)],
+	[Vector2i(4, 5), Vector2i(6, 5), Vector2i(6, 6)],
+	[Vector2i(0, 3), Vector2i(0, 4), Vector2i(1, 4)],
+	[Vector2i(3, 4), Vector2i(5, 4)],
+	[Vector2i(6, 2), Vector2i(6, 4)],
+	[Vector2i(3, 2), Vector2i(5, 2), Vector2i(5, 3)],
+	[Vector2i(3, 3), Vector2i(4, 3)],
+	[Vector2i(0, 6), Vector2i(5, 6)]
+]
+
+const LEVELS = [LEVEL, LEVEL_TWO, LEVEL_THREE, LEVEL_FOUR]
 
 var paths: Array = LEVEL
 
@@ -61,10 +77,16 @@ var moving := -1
 var motion := 0.0
 var blocked := false
 var animation: Tween
+var pulse: Tween
+var pulse_origin := Vector2.ZERO
+var pulse_progress := 1.0
 
 func reset() -> void:
 	if animation and animation.is_running():
 		animation.kill()
+	if pulse and pulse.is_running():
+		pulse.kill()
+	pulse_progress = 1.0
 	active.assign(range(paths.size()))
 	highlighted = -1
 	moving = -1
@@ -119,7 +141,20 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	await animation.finished
 	if not is_blocked:
 		active.erase(index)
+		release_light(_point(paths[index][-1]))
 	moving = -1
+	queue_redraw()
+
+func release_light(origin: Vector2) -> void:
+	if pulse and pulse.is_running():
+		pulse.kill()
+	pulse_origin = origin
+	pulse_progress = 0.0
+	pulse = create_tween()
+	pulse.tween_method(_update_pulse, 0.0, 1.0, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+func _update_pulse(value: float) -> void:
+	pulse_progress = value
 	queue_redraw()
 
 func _update_motion(value: float) -> void:
@@ -156,6 +191,13 @@ func _draw() -> void:
 	for y in range(7):
 		for x in range(7):
 			draw_circle(_point(Vector2i(x, y)), 2.5, GRID, true, -1.0, true)
+	if pulse_progress < 1.0:
+		var flare := Color(Color("#ffce73"), (1.0 - pulse_progress) * 0.85)
+		var radius := lerpf(7.0, 48.0, pulse_progress)
+		draw_arc(pulse_origin, radius, 0.0, TAU, 40, flare, 2.0, true)
+		for ray in range(6):
+			var direction := Vector2.from_angle(ray * TAU / 6.0)
+			draw_circle(pulse_origin + direction * radius * 0.72, 2.5, flare, true, -1.0, true)
 	for index in active:
 		_draw_path(index)
 
@@ -164,10 +206,10 @@ func _draw_path(index: int) -> void:
 	var offset := Vector2.ZERO
 	var heading := Vector2(direction(index))
 	if index == highlighted:
-		color = Color("#32785e")
+		color = Color("#88f1cb")
 	if index == moving:
 		if blocked:
-			color = Color("#b74236")
+			color = Color("#ff9685")
 			offset = heading * sin(motion * PI) * 10.0
 	var points := PackedVector2Array()
 	for cell in paths[index]:

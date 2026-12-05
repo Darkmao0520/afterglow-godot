@@ -1,7 +1,8 @@
 extends Control
 
 const Board = preload("res://board.gd")
-const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing"]
+const AFTERGLOW = preload("res://afterglow.gdshader")
+const LEVEL_NAMES = ["First Light", "Sunset Bend", "Twilight Crossing", "Ember Gate"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -11,6 +12,9 @@ const MUTED = Color("#70556a")
 const LILAC = Color("#eadcf8")
 const MINT = Color("#88f1cb")
 
+var background: ColorRect
+var atmosphere := ShaderMaterial.new()
+var light_tween: Tween
 var page: Control
 var board: Control
 var status: Label
@@ -23,15 +27,21 @@ var finished := false
 var accent := LILAC
 
 func _ready() -> void:
-	var background := ColorRect.new()
+	background = ColorRect.new()
 	background.color = CREAM
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atmosphere.shader = AFTERGLOW
+	background.resized.connect(update_atmosphere_size)
+	update_atmosphere_size()
 	progress.load("user://progress.cfg")
 	while level_index + 1 < Board.LEVELS.size() and is_cleared(level_index):
 		level_index += 1
 	show_home()
+
+func update_atmosphere_size() -> void:
+	atmosphere.set_shader_parameter("viewport_size", background.size)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
@@ -92,6 +102,9 @@ func anchor_vertically(control: Control, edge: float, top: float) -> void:
 	control.set_anchor_and_offset(SIDE_TOP, edge, top)
 
 func new_page(full_height := false) -> void:
+	if light_tween and light_tween.is_running():
+		light_tween.kill()
+	background.material = null
 	if is_instance_valid(page):
 		remove_child(page)
 		page.queue_free()
@@ -205,11 +218,13 @@ func show_rules() -> void:
 	caption("01   Tap an arrow to send it away.", Rect2(32, 250, 416, 49), 22, PLUM)
 	caption("02   Its tip needs a clear exit.", Rect2(32, 316, 416, 49), 22, PLUM)
 	caption("03   A blocked move costs a life.", Rect2(32, 382, 416, 49), 22, PLUM)
-	caption("04   Clear every arrow to win.", Rect2(32, 448, 416, 49), 22, PLUM)
+	caption("04   Clear arrows to restore light.", Rect2(32, 448, 416, 49), 22, PLUM)
 	action("Play Level %d  →" % (level_index + 1), Rect2(32, 693, 416, 70), start_level, true)
 
 func start_level() -> void:
 	new_page(true)
+	atmosphere.set_shader_parameter("restored_light", 0.0)
+	background.material = atmosphere
 	life = 3
 	finished = false
 	action("←", Rect2(32, 33, 50, 46), show_home)
@@ -257,6 +272,12 @@ func choose_path(index: int) -> void:
 	if not is_instance_valid(current) or current.get_parent() != page:
 		return
 	update_hud()
+	if valid:
+		if light_tween and light_tween.is_running():
+			light_tween.kill()
+		var restored := 1.0 - float(board.active.size()) / float(board.paths.size())
+		light_tween = board.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		light_tween.tween_property(atmosphere, "shader_parameter/restored_light", restored, 0.6)
 	if board.active.is_empty():
 		progress.set_value("progress", "level_%d" % (level_index + 1), true)
 		progress.save("user://progress.cfg")
@@ -268,7 +289,7 @@ func end_level(won: bool) -> void:
 	finished = true
 	hint.disabled = true
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
-	var result := caption("Puzzle cleared!" if won else "Out of lives", Rect2(52, 0, 376, 56), 32, PLUM, true)
+	var result := caption("Light restored!" if won else "Out of lives", Rect2(52, 0, 376, 56), 32, PLUM, true)
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
