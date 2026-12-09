@@ -18,6 +18,7 @@ var line_for_arrow: Dictionary = {}
 var spacing: float
 var cell_spacing: Vector2
 var origin: Vector2
+var magnify_enabled := false
 var zoom := 1.0
 var pan := Vector2.ZERO
 var pointers: Dictionary = {}
@@ -210,7 +211,8 @@ func _update_motion(value: float, index: int) -> void:
 	queue_redraw()
 
 func toggle_zoom() -> void:
-	zoom = magnified_scale() if zoom == 1.0 else 1.0
+	magnify_enabled = not magnify_enabled
+	zoom = 1.0
 	pointers.clear()
 	pan = Vector2.ZERO
 	queue_redraw()
@@ -265,13 +267,18 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		handle_pointer(-1, event.position, event.pressed)
 		accept_event()
+	elif event is InputEventMouseButton and event.pressed and magnify_enabled:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			var factor := 1.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2
+			set_zoom_around(zoom * factor, event.position, event.position)
+			accept_event()
 	elif event is InputEventMouseMotion and pointers.has(-1):
 		drag_pointer(-1, event.position, event.relative)
 
 func handle_pointer(id: int, position: Vector2, pressed: bool) -> void:
 	if pressed:
 		pointers[id] = {"start": position, "position": position, "dragging": false}
-		if zoom > 1.0 and id >= 0 and touch_ids().size() >= 2:
+		if magnify_enabled and id >= 0 and touch_ids().size() >= 2:
 			for touch_id in touch_ids():
 				pointers[touch_id]["dragging"] = true
 		return
@@ -291,7 +298,7 @@ func touch_ids() -> Array[int]:
 	return ids
 
 func drag_pointer(id: int, position: Vector2, relative: Vector2) -> void:
-	if zoom <= 1.0:
+	if not magnify_enabled:
 		return
 	var previous: Vector2 = pointers[id]["position"]
 	pointers[id]["position"] = position
@@ -305,7 +312,7 @@ func drag_pointer(id: int, position: Vector2, relative: Vector2) -> void:
 		else:
 			return
 		pinch_and_pan(previous, position, pointers[other_id]["position"])
-	elif pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0:
+	elif zoom > 1.0 and (pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0):
 		pointers[id]["dragging"] = true
 		set_pan(pan + relative)
 
@@ -313,12 +320,16 @@ func pinch_and_pan(previous: Vector2, position: Vector2, other: Vector2) -> void
 	var previous_midpoint := (previous + other) * 0.5
 	var midpoint := (position + other) * 0.5
 	var previous_distance := previous.distance_to(other)
-	var previous_zoom := zoom
+	var scale_change := 1.0
 	if previous_distance >= 8.0:
-		var scale_change := position.distance_to(other) / previous_distance
-		zoom = clampf(previous_zoom * scale_change, 1.15, magnified_scale() * 2.0)
+		scale_change = position.distance_to(other) / previous_distance
+	set_zoom_around(zoom * scale_change, previous_midpoint, midpoint)
+
+func set_zoom_around(target_zoom: float, origin_point: Vector2, destination_point: Vector2) -> void:
+	var previous_zoom := zoom
+	zoom = clampf(target_zoom, 1.0, magnified_scale() * 2.0)
 	var center := size * 0.5
-	set_pan(midpoint - center - (previous_midpoint - center - pan) * zoom / previous_zoom)
+	set_pan(destination_point - center - (origin_point - center - pan) * zoom / previous_zoom)
 
 func select_at(location: Vector2) -> void:
 	var closest := spacing * 0.44

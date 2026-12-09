@@ -84,7 +84,8 @@ func layout_board() -> void:
 	var band := Vector2.ZERO
 	var center_y := page.size.y * 0.5
 	if level_index >= 10 and level_index < 20:
-		band = Vector2(hearts.get_rect().end.y + 8.0, lighting.size.y * 0.8)
+		var band_top := hearts.get_rect().end.y + 8.0
+		band = Vector2(band_top, minf(band_top + lighting.size.y * 0.7, lighting.size.y))
 		max_height = maxf(32.0, band.y - band.x)
 		center_y = (band.x + band.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
@@ -477,7 +478,7 @@ func draw_zoom_icon(button: Button) -> void:
 	button.draw_circle(center, 8.0, PLUM, false, 2.4, true)
 	button.draw_line(center + Vector2(6, 6), center + Vector2(12, 12), PLUM, 2.8, true)
 	button.draw_line(center - Vector2(4, 0), center + Vector2(4, 0), PLUM, 2.0, true)
-	if board.zoom <= 1.0:
+	if not board.magnify_enabled:
 		button.draw_line(center - Vector2(0, 4), center + Vector2(0, 4), PLUM, 2.0, true)
 
 func start_level() -> void:
@@ -507,11 +508,11 @@ func start_level() -> void:
 	board.path_selected.connect(choose_path)
 	if maxi(board.grid_dimensions.x, board.grid_dimensions.y) >= 13:
 		var zoom_button := action("", Rect2(331, 100, 50, 46), Callable())
-		zoom_button.tooltip_text = "Zoom in, then pinch or drag"
+		zoom_button.tooltip_text = "Enable magnify mode"
 		zoom_button.draw.connect(draw_zoom_icon.bind(zoom_button))
 		zoom_button.pressed.connect(func():
 			board.toggle_zoom()
-			zoom_button.tooltip_text = "Exit magnify mode" if board.zoom > 1.0 else "Zoom in, then pinch or drag"
+			zoom_button.tooltip_text = "Exit magnify mode" if board.magnify_enabled else "Enable magnify mode"
 			zoom_button.queue_redraw()
 		)
 	if not board.obstacles.is_empty():
