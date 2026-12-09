@@ -7,7 +7,7 @@ const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
 const LEVELS_PER_PAGE = 12
-const PLAYABLE_LEVEL_LIMIT = 10
+const PLAYABLE_LEVEL_LIMIT = 20
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -264,9 +264,9 @@ func show_levels(page_index := -1) -> void:
 	show_navigation("Levels")
 
 func difficulty(number: int) -> String:
-	if number <= 20:
+	if number <= 10:
 		return "Easy"
-	if number <= 50:
+	if number >= 21 and number <= 50:
 		return "Medium"
 	if number <= 79:
 		return "Hard"
