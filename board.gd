@@ -210,9 +210,13 @@ func _update_motion(value: float, index: int) -> void:
 	queue_redraw()
 
 func toggle_zoom() -> void:
-	zoom = maxf(2.5, float(maxi(grid_dimensions.x, grid_dimensions.y)) / 12.0) if zoom == 1.0 else 1.0
+	zoom = magnified_scale() if zoom == 1.0 else 1.0
+	pointers.clear()
 	pan = Vector2.ZERO
 	queue_redraw()
+
+func magnified_scale() -> float:
+	return maxf(2.5, float(maxi(grid_dimensions.x, grid_dimensions.y)) / 12.0)
 
 func set_pan(value: Vector2) -> void:
 	var limit := size * (zoom - 1.0) / 2.0
@@ -266,7 +270,10 @@ func _gui_input(event: InputEvent) -> void:
 
 func handle_pointer(id: int, position: Vector2, pressed: bool) -> void:
 	if pressed:
-		pointers[id] = {"start": position, "dragging": false}
+		pointers[id] = {"start": position, "position": position, "dragging": false}
+		if zoom > 1.0 and id >= 0 and touch_ids().size() >= 2:
+			for touch_id in touch_ids():
+				pointers[touch_id]["dragging"] = true
 		return
 	if not pointers.has(id):
 		return
@@ -276,10 +283,42 @@ func handle_pointer(id: int, position: Vector2, pressed: bool) -> void:
 		var center := size / 2.0
 		select_at((position - center - pan) / zoom + center)
 
+func touch_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for id in pointers:
+		if id >= 0:
+			ids.append(id)
+	return ids
+
 func drag_pointer(id: int, position: Vector2, relative: Vector2) -> void:
-	if zoom > 1.0 and (pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0):
+	if zoom <= 1.0:
+		return
+	var previous: Vector2 = pointers[id]["position"]
+	pointers[id]["position"] = position
+	var touches := touch_ids() if id >= 0 else []
+	if touches.size() >= 2:
+		var other_id: int
+		if id == touches[0]:
+			other_id = touches[1]
+		elif id == touches[1]:
+			other_id = touches[0]
+		else:
+			return
+		pinch_and_pan(previous, position, pointers[other_id]["position"])
+	elif pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0:
 		pointers[id]["dragging"] = true
 		set_pan(pan + relative)
+
+func pinch_and_pan(previous: Vector2, position: Vector2, other: Vector2) -> void:
+	var previous_midpoint := (previous + other) * 0.5
+	var midpoint := (position + other) * 0.5
+	var previous_distance := previous.distance_to(other)
+	var previous_zoom := zoom
+	if previous_distance >= 8.0:
+		var scale_change := position.distance_to(other) / previous_distance
+		zoom = clampf(previous_zoom * scale_change, 1.15, magnified_scale() * 2.0)
+	var center := size * 0.5
+	set_pan(midpoint - center - (previous_midpoint - center - pan) * zoom / previous_zoom)
 
 func select_at(location: Vector2) -> void:
 	var closest := spacing * 0.44

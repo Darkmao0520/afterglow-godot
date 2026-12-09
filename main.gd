@@ -81,13 +81,20 @@ func update_atmosphere_size() -> void:
 func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
+	var band := Vector2.ZERO
+	var center_y := page.size.y * 0.5
+	if level_index >= 10 and level_index < 20:
+		band = Vector2(hearts.get_rect().end.y + 8.0, lighting.size.y * 0.8)
+		max_height = maxf(32.0, band.y - band.x)
+		center_y = (band.x + band.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	board.size = spans * step + Vector2.ONE * 32.0
 	board.position.x = (page.size.x - board.size.x) / 2.0
-	anchor_vertically(board, 0.5, -board.size.y / 2.0)
+	anchor_vertically(board, 0.5, center_y - page.size.y * 0.5 - board.size.y / 2.0)
 	board.update_grid_geometry()
 	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
+	atmosphere.set_shader_parameter("play_background_band", band)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
@@ -465,6 +472,14 @@ func sync_music() -> void:
 	else:
 		music_player.stop()
 
+func draw_zoom_icon(button: Button) -> void:
+	var center := button.size * 0.5 - Vector2(2, 2)
+	button.draw_circle(center, 8.0, PLUM, false, 2.4, true)
+	button.draw_line(center + Vector2(6, 6), center + Vector2(12, 12), PLUM, 2.8, true)
+	button.draw_line(center - Vector2(4, 0), center + Vector2(4, 0), PLUM, 2.0, true)
+	if board.zoom <= 1.0:
+		button.draw_line(center - Vector2(0, 4), center + Vector2(0, 4), PLUM, 2.0, true)
+
 func start_level() -> void:
 	new_page(true)
 	atmosphere.set_shader_parameter("restored_light", 0.0)
@@ -491,11 +506,13 @@ func start_level() -> void:
 	layout_board()
 	board.path_selected.connect(choose_path)
 	if maxi(board.grid_dimensions.x, board.grid_dimensions.y) >= 13:
-		var zoom_button := action("+", Rect2(331, 100, 50, 46), Callable())
-		zoom_button.tooltip_text = "Zoom in, then drag to pan"
+		var zoom_button := action("", Rect2(331, 100, 50, 46), Callable())
+		zoom_button.tooltip_text = "Zoom in, then pinch or drag"
+		zoom_button.draw.connect(draw_zoom_icon.bind(zoom_button))
 		zoom_button.pressed.connect(func():
 			board.toggle_zoom()
-			zoom_button.text = "−" if board.zoom > 1.0 else "+"
+			zoom_button.tooltip_text = "Exit magnify mode" if board.zoom > 1.0 else "Zoom in, then pinch or drag"
+			zoom_button.queue_redraw()
 		)
 	if not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."

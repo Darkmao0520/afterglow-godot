@@ -2,7 +2,7 @@
 
 Afterglow is a portrait arrow puzzle built with Godot 4. Solve 20 playable puzzles to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.19-android/afterglow-android-v1.0.19.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.20-android/afterglow-android-v1.0.20.apk)**
 
 ## Run locally
 
@@ -16,7 +16,7 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 Level 1 starts with 10 arrows and three hearts. Timed puzzles begin at Level 2. Restarting restores the full time and all three hearts.
 
-Levels 6–10 introduce removable blocking lines and a mix of 40% short routes and 60% long routes. After clearing Level 10, unlock ten harder puzzles with 21–95 arrows, tighter switchbacks, longer escape chains, and up to eight linked blocking lines. Levels 11 and 12 form cat and alligator silhouettes with diagonal exits.
+Levels 6–10 introduce removable blocking lines and a mix of 40% short routes and 60% long routes. After clearing Level 10, unlock ten harder puzzles with 21–186 arrows, tighter switchbacks, longer escape chains, and up to eight linked blocking lines. Levels 11–13 form cat, alligator, and baboon silhouettes with diagonal exits.
 
 You can tap other arrows while a move animates. An arrow frees its lane as soon as a successful tap starts its exit animation.
 From Level 6, each blocking line clears when the arrow with the matching tail marker escapes.
@@ -29,7 +29,7 @@ From Level 6, each blocking line clears when the arrow with the matching tail ma
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.19-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.20-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
