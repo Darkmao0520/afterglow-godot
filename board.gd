@@ -144,9 +144,8 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		var length := 0.0
 		for i in range(1, path.size()):
 			length += _point(path[i - 1]).distance_to(_point(path[i]))
-		var heading := Vector2(direction(index))
-		var edge := maxf(0.0, heading.dot(size))
-		var exit_distance := edge - heading.dot(_point(path[-1]))
+		var heading := exit_heading(index)
+		var exit_distance := distance_to_edge(_point(path[-1]), heading)
 		var travel := length + exit_distance + 4.0
 		tween.tween_method(_update_motion.bind(index), 0.0, travel, travel / SLITHER_SPEED)
 	await tween.finished
@@ -167,11 +166,25 @@ func clear_linked_obstacles(index: int, cells: Dictionary) -> void:
 		for cell in line_for_arrow[index]["cells"]:
 			cells.erase(cell)
 
+func exit_heading(index: int) -> Vector2:
+	return (Vector2(direction(index)) * cell_spacing).normalized()
+
+func distance_to_edge(point: Vector2, heading: Vector2) -> float:
+	var horizontal := INF
+	var vertical := INF
+	if heading.x != 0.0:
+		var edge_x := size.x if heading.x > 0.0 else 0.0
+		horizontal = (edge_x - point.x) / heading.x
+	if heading.y != 0.0:
+		var edge_y := size.y if heading.y > 0.0 else 0.0
+		vertical = (edge_y - point.y) / heading.y
+	return maxf(0.0, minf(horizontal, vertical))
+
 func release_light(index: int) -> void:
-	var heading := Vector2(direction(index))
+	var heading := exit_heading(index)
 	var midpoint := size / 2.0
 	var tip := (_point(paths[index][-1]) - midpoint) * zoom + midpoint + pan
-	var distance := maxf(0.0, heading.dot(size)) - heading.dot(tip)
+	var distance := distance_to_edge(tip, heading)
 	var edge := tip + heading * distance
 	var tween := create_tween()
 	var splash := {
@@ -340,7 +353,7 @@ func draw_light_splash(pulse_origin: Vector2, pulse_heading: Vector2, progress: 
 func _draw_path(index: int) -> void:
 	var color: Color = arrow_colors.get(index, INK)
 	var offset := Vector2.ZERO
-	var heading := Vector2(direction(index))
+	var heading := exit_heading(index)
 	if index == highlighted:
 		var strength := 1.0 - smoothstep(0.25, 1.0, hint_progress)
 		color = color.lerp(Color("#88f1cb"), strength)
