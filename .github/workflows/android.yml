@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.6.1
-      APK: afterglow-android-v1.0.15.apk
+      APK: afterglow-android-v1.0.16.apk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -82,7 +82,7 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $expected_signer" "$RUNNER_TEMP/signature"
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.darkmao0520.afterglow' versionCode='32' versionName='1.0.15'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.darkmao0520.afterglow' versionCode='33' versionName='1.0.16'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
       - name: Upload signed test APK
         if: github.ref != 'refs/heads/main'
@@ -98,6 +98,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.15-android "$RUNNER_TEMP/$APK" \
-            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.15 · Android" \
-            --notes "Ten new hard puzzles unlock after Level 10. Levels 11–20 add dense switchbacks, long interlocking routes, and linked blocking lines, with 60 to 105 arrows per board."
+          gh release create v1.0.16-android "$RUNNER_TEMP/$APK" \
+            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.16 · Android" \
+            --notes "Revised Levels 11–20 with original arrow layouts, including a tapered board, an asymmetrical tower, and nested spirals. These puzzles retain their arrow counts, timers, and linked blocking lines."
