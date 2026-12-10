@@ -38,6 +38,9 @@ var progress := ConfigFile.new()
 var finished := false
 
 func _ready() -> void:
+	if OS.has_feature("battle_demo"):
+		get_tree().change_scene_to_file.call_deferred("res://demo/battle_demo.tscn")
+		return
 	theme = Theme.new()
 	interface_font.base_font = NUNITO
 	interface_font.variation_opentype = {"wght": 800}
