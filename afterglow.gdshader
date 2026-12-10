@@ -16,9 +16,7 @@ void fragment() {
 	float center = 1.0 - smoothstep(0.84, 1.27, max(offset.x / board_half_size.x, offset.y / board_half_size.y));
 	if (play_background_band.y > play_background_band.x) {
 		float y = UV.y * viewport_size.y;
-		float top_fade = smoothstep(play_background_band.x, play_background_band.x + 12.0, y);
-		float bottom_fade = 1.0 - smoothstep(play_background_band.y - 12.0, play_background_band.y, y);
-		center = top_fade * bottom_fade;
+		center = smoothstep(play_background_band.x, play_background_band.x + 12.0, y);
 		offset.y = abs(y - (play_background_band.x + play_background_band.y) * 0.5);
 	}
 	float radiance = 1.0 - smoothstep(16.0, 300.0, length(offset));

@@ -86,8 +86,7 @@ func layout_board() -> void:
 	var center_y := page.size.y * 0.5
 	if level_index >= 10 and level_index < 20:
 		var band_top := hearts.get_rect().end.y + 8.0
-		var band_bottom := minf(band_top + lighting.size.y * 0.7, lighting.size.y)
-		band = Vector2(band_top, band_bottom)
+		band = Vector2(band_top, lighting.size.y)
 		max_height = maxf(32.0, band.y - band.x)
 		center_y = (band.x + band.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE

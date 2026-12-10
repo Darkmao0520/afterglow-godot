@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.6.1
-      APK: afterglow-android-v1.0.30.apk
+      APK: afterglow-android-v1.0.31.apk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -82,7 +82,7 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $expected_signer" "$RUNNER_TEMP/signature"
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.darkmao0520.afterglow' versionCode='47' versionName='1.0.30'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.darkmao0520.afterglow' versionCode='48' versionName='1.0.31'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
       - name: Upload signed test APK
         if: github.ref != 'refs/heads/main'
@@ -98,6 +98,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.30-android "$RUNNER_TEMP/$APK" \
-            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.30 · Android" \
-            --notes "Settings now displays the app version. Levels 11, 12, 14, and 15 rotate only the puzzle board while the screen and HUD stay in portrait."
+          gh release create v1.0.31-android "$RUNNER_TEMP/$APK" \
+            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.31 · Android" \
+            --notes "The play area on Levels 11–15 now fills the space below the HUD down to the bottom edge. The buttons, hearts, and timer keep their positions."
