@@ -2,7 +2,7 @@ name: Android release
 
 on:
   push:
-    branches: [main]
+    branches: [restart-v1.0.14]
     paths:
       - .github/workflows/android.yml
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.6.1
-      APK: afterglow-android-v1.0.14.apk
+      APK: afterglow-android-v1.0.22.apk
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -82,10 +82,10 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $expected_signer" "$RUNNER_TEMP/signature"
           "$ANDROID_HOME/build-tools/35.0.1/zipalign" -c -P 16 4 "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$RUNNER_TEMP/$APK" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.darkmao0520.afterglow' versionCode='31' versionName='1.0.14'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.darkmao0520.afterglow' versionCode='39' versionName='1.0.22'" "$RUNNER_TEMP/badging"
           grep -F "native-code: 'arm64-v8a' 'x86_64'" "$RUNNER_TEMP/badging"
       - name: Upload signed test APK
-        if: github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/restart-v1.0.14'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK }}
@@ -94,10 +94,10 @@ jobs:
             ${{ runner.temp }}/signature
           if-no-files-found: error
       - name: Publish GitHub release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/restart-v1.0.14'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.14-android "$RUNNER_TEMP/$APK" \
-            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.14 · Android" \
-            --notes "Levels 1–10 have new arrow layouts, from a compact opening maze through winding switchbacks, a rounded Level 7, and an hourglass finale. Levels 6–10 keep the 40% short and 60% long arrow mix and removable blocking lines."
+          gh release create v1.0.22-android "$RUNNER_TEMP/$APK" \
+            --target "$GITHUB_SHA" --latest --title "Afterglow 1.0.22 · Android" \
+            --notes "This release continues from v1.0.14 and adds a new Level 11. Clear Level 10 to unlock the 23-arrow portrait puzzle with short hooks, long switchbacks, and a 4:35 timer. The APK uses the existing Afterglow signing key."
