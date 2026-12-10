@@ -497,8 +497,10 @@ func start_level() -> void:
 			board.toggle_zoom()
 			zoom_button.text = "−" if board.zoom > 1.0 else "+"
 		)
-	if not board.obstacles.is_empty():
+	if not board.wormhole.is_empty() or not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
+		if not board.wormhole.is_empty():
+			instruction = "Wormhole: arrows emerge from the paired ring."
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
 		tip.add_theme_color_override("font_outline_color", PLUM)
 		tip.add_theme_constant_override("outline_size", 4)

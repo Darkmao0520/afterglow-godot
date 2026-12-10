@@ -21,6 +21,7 @@ var origin: Vector2
 var zoom := 1.0
 var pan := Vector2.ZERO
 var pointers: Dictionary = {}
+var wormhole: Array[Vector2i] = []
 
 var active: Array[int] = []
 var highlighted := -1
@@ -33,6 +34,9 @@ func configure(level: Dictionary) -> void:
 	paths.clear()
 	crystal_for_arrow.clear()
 	line_for_arrow.clear()
+	wormhole.clear()
+	for point in level.get("wormhole", []):
+		wormhole.append(Vector2i(int(point[0]), int(point[1])))
 	grid_dimensions = Vector2i(int(level["width"]), int(level["height"]))
 	for point in level["obstacles"]:
 		crystal_for_arrow[int(point[2])] = Vector2i(int(point[0]), int(point[1]))
@@ -122,19 +126,32 @@ func find_hint() -> int:
 	return -1
 
 func has_clear_exit(index: int, cells: Dictionary) -> bool:
+	return not exit_route(index, cells).is_empty()
+
+func exit_route(index: int, cells: Dictionary) -> Array[Vector2i]:
 	var step := direction(index)
-	var cell: Vector2i = paths[index][-1] + step
+	var tip: Vector2i = paths[index][-1]
+	var cell := tip + step
+	var portal_route: Array[Vector2i] = [tip]
 	while Rect2i(Vector2i.ZERO, grid_dimensions).has_point(cell):
 		if cells.has(cell):
-			return false
+			return []
+		var portal_index := wormhole.find(cell)
+		if portal_index >= 0 and portal_route.size() == 1:
+			var destination := wormhole[1 - portal_index]
+			if cells.has(destination):
+				return []
+			portal_route.assign([cell, destination])
+			cell = destination
 		cell += step
-	return true
+	return portal_route
 
 func animate_path(index: int, is_blocked: bool) -> void:
 	if not can_select(index):
 		return
 	if highlighted == index:
 		clear_hint()
+	var route := exit_route(index, occupied()) if not is_blocked else []
 	var tween := create_tween()
 	animations[index] = {"motion": 0.0, "blocked": is_blocked, "tween": tween}
 	if is_blocked:
@@ -145,15 +162,23 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		for i in range(1, path.size()):
 			length += _point(path[i - 1]).distance_to(_point(path[i]))
 		var heading := Vector2(direction(index))
+		var exit_start := _point(route[-1])
 		var edge := maxf(0.0, heading.dot(size))
-		var exit_distance := edge - heading.dot(_point(path[-1]))
-		var travel := length + exit_distance + 4.0
+		var travel := length + edge - heading.dot(exit_start) + 4.0
+		if route.size() == 2:
+			var entry := _point(route[0])
+			var approach := _point(path[-1]).distance_to(entry)
+			animations[index]["portal_entry"] = entry
+			animations[index]["portal_exit"] = exit_start
+			animations[index]["portal_approach"] = approach
+			animations[index]["path_length"] = length
+			travel += approach
 		tween.tween_method(_update_motion.bind(index), 0.0, travel, travel / SLITHER_SPEED)
 	await tween.finished
 	animations.erase(index)
 	if not is_blocked:
 		remove_arrow(index)
-		release_light(index)
+		release_light(index, route[-1])
 	queue_redraw()
 
 func remove_arrow(index: int) -> void:
@@ -167,10 +192,10 @@ func clear_linked_obstacles(index: int, cells: Dictionary) -> void:
 		for cell in line_for_arrow[index]["cells"]:
 			cells.erase(cell)
 
-func release_light(index: int) -> void:
+func release_light(index: int, exit_start: Vector2i) -> void:
 	var heading := Vector2(direction(index))
 	var midpoint := size / 2.0
-	var tip := (_point(paths[index][-1]) - midpoint) * zoom + midpoint + pan
+	var tip := (_point(exit_start) - midpoint) * zoom + midpoint + pan
 	var distance := maxf(0.0, heading.dot(size)) - heading.dot(tip)
 	var edge := tip + heading * distance
 	var tween := create_tween()
@@ -308,6 +333,12 @@ func _draw() -> void:
 			draw_line(start, end, line["color"], width, true)
 			draw_circle(start, width * 0.5, line["color"], true)
 			draw_circle(end, width * 0.5, line["color"], true)
+	for cell in wormhole:
+		var point := _point(cell)
+		var radius := minf(13.0, spacing * 0.4)
+		draw_circle(point, radius, Color("#211641"), true, -1.0, true)
+		draw_circle(point, radius, Color("#78f4d9"), false, 2.0, true)
+		draw_arc(point, radius * 0.56, 0.3, TAU - 1.0, 20, Color("#bda5ff"), 2.0, true)
 	for index in active:
 		_draw_path(index)
 	draw_set_transform(Vector2.ZERO)
@@ -355,9 +386,20 @@ func _draw_path(index: int) -> void:
 	var points := PackedVector2Array()
 	for cell in paths[index]:
 		points.append(_point(cell) + offset)
+	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
 	if not blocked and motion > 0.0:
 		points = _slither_points(points, heading, motion)
-	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
+		if state.has("portal_entry") and motion >= state["portal_approach"]:
+			var beyond: float = motion - state["portal_approach"]
+			var path_length: float = state["path_length"]
+			if beyond < path_length:
+				points[points.size() - 1] = state["portal_entry"]
+				draw_polyline(points, color, stroke, true)
+			var arrival: Vector2 = state["portal_exit"]
+			points = PackedVector2Array([
+				arrival + heading * maxf(0.0, beyond - path_length),
+				arrival + heading * beyond,
+			])
 	var head_size := minf(8.0, spacing * 0.36)
 	draw_polyline(points, color, stroke, true)
 	for point in points:
