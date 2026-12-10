@@ -105,6 +105,8 @@ func occupied() -> Dictionary:
 			var step := (end - cell).sign()
 			while cell != end:
 				cells[cell] = index
+				if step.x != 0 and step.y != 0:
+					cells[Vector2(cell) + Vector2(step) * 0.5] = index
 				cell += step
 			cells[end] = index
 	return cells
@@ -127,6 +129,8 @@ func has_clear_exit(index: int, cells: Dictionary) -> bool:
 	var cell: Vector2i = paths[index][-1] + step
 	while Rect2i(Vector2i.ZERO, grid_dimensions).has_point(cell):
 		if cells.has(cell):
+			return false
+		if step.x != 0 and step.y != 0 and cells.has(Vector2(cell) - Vector2(step) * 0.5):
 			return false
 		cell += step
 	return true
