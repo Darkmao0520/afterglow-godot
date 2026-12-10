@@ -1,8 +1,8 @@
 # Afterglow
 
-Afterglow is a portrait arrow puzzle built with Godot 4. Solve 20 playable puzzles to restore light to a fading world.
+Afterglow is an arrow puzzle built with Godot 4. Solve 15 playable puzzles to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.28-android/afterglow-android-v1.0.28.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.29-android/afterglow-android-v1.0.29.apk)**
 
 ## Run locally
 
@@ -10,13 +10,13 @@ Afterglow is a portrait arrow puzzle built with Godot 4. Solve 20 playable puzzl
 2. In the Project Manager, import `project.godot`.
 3. Press F6 if opening the main scene directly, or F5 to run the project.
 
-Tap or click an arrow to send it in the direction of its tip. If another path blocks its exit, you lose a life. Each arrow that escapes releases light. Clear the board within three lives to bring back the glow. A hint highlights an arrow you can safely remove. The game saves level completion locally and marks cleared levels with a check. In later puzzles, clear an arrow with a crystal marker to remove its obstacle. Use the zoom button and drag to inspect larger boards.
+Tap or click an arrow to send it in the direction of its tip. If another path blocks its exit, you lose a life. Each arrow that escapes releases light. Clear the board within three lives to bring back the glow. A hint highlights an arrow you can safely remove. The game saves level completion locally and marks cleared levels with a check. In later puzzles, clear an arrow with a crystal marker to remove its obstacle. Levels 11, 12, 14, and 15 use landscape on mobile.
 
 ## Campaign
 
 Level 1 starts with 10 arrows and three hearts. Timed puzzles begin at Level 2. Restarting restores the full time and all three hearts.
 
-Levels 6–10 introduce removable blocking lines and a mix of 40% short routes and 60% long routes. After clearing Level 10, unlock ten harder puzzles with 21–186 arrows, tighter switchbacks, longer escape chains, and up to eight linked blocking lines. Levels 11–14 form cat, alligator, baboon, and bat silhouettes with diagonal exits.
+Levels 6–10 introduce removable blocking lines and a mix of 40% short routes and 60% long routes. After clearing Level 10, unlock five harder silhouette puzzles with 80–186 arrows, tighter switchbacks, longer escape chains. Levels 11–15 form cat, alligator, baboon, bat, and bear silhouettes with diagonal exits.
 
 You can tap other arrows while a move animates. An arrow frees its lane as soon as a successful tap starts its exit animation.
 From Level 6, each blocking line clears when the arrow with the matching tail marker escapes.
@@ -29,7 +29,7 @@ From Level 6, each blocking line clears when the arrow with the matching tail ma
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.28-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.29-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.

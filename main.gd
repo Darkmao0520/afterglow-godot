@@ -7,7 +7,8 @@ const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
 const LEVELS_PER_PAGE = 12
-const PLAYABLE_LEVEL_LIMIT = 20
+const PLAYABLE_LEVEL_LIMIT = 15
+const LANDSCAPE_LEVELS = [11, 12, 14, 15]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -85,7 +86,10 @@ func layout_board() -> void:
 	var center_y := page.size.y * 0.5
 	if level_index >= 10 and level_index < 20:
 		var band_top := hearts.get_rect().end.y + 8.0
-		band = Vector2(band_top, minf(band_top + lighting.size.y * 0.7, lighting.size.y))
+		var band_bottom := minf(band_top + lighting.size.y * 0.7, lighting.size.y)
+		if LANDSCAPE_LEVELS.has(level_index + 1) and lighting.size.x > lighting.size.y:
+			band_bottom = lighting.size.y - 8.0
+		band = Vector2(band_top, band_bottom)
 		max_height = maxf(32.0, band.y - band.x)
 		center_y = (band.x + band.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
@@ -166,7 +170,14 @@ func center_panel_contents(container: Panel) -> void:
 		var child := page.get_child(index) as Control
 		anchor_vertically(child, 0.5, child.position.y - center_y)
 
-func new_page(full_height := false) -> void:
+func set_game_orientation(landscape: bool) -> void:
+	if OS.has_feature("mobile"):
+		var orientation := DisplayServer.SCREEN_LANDSCAPE if landscape else DisplayServer.SCREEN_PORTRAIT
+		if DisplayServer.screen_get_orientation() != orientation:
+			DisplayServer.screen_set_orientation(orientation)
+
+func new_page(full_height := false, landscape := false) -> void:
+	set_game_orientation(landscape)
 	set_process(false)
 	if is_instance_valid(level_timer):
 		level_timer.stop()
@@ -473,16 +484,8 @@ func sync_music() -> void:
 	else:
 		music_player.stop()
 
-func draw_zoom_icon(button: Button) -> void:
-	var center := button.size * 0.5 - Vector2(2, 2)
-	button.draw_circle(center, 8.0, PLUM, false, 2.4, true)
-	button.draw_line(center + Vector2(6, 6), center + Vector2(12, 12), PLUM, 2.8, true)
-	button.draw_line(center - Vector2(4, 0), center + Vector2(4, 0), PLUM, 2.0, true)
-	if not board.magnify_enabled:
-		button.draw_line(center - Vector2(0, 4), center + Vector2(0, 4), PLUM, 2.0, true)
-
 func start_level() -> void:
-	new_page(true)
+	new_page(true, LANDSCAPE_LEVELS.has(level_index + 1))
 	atmosphere.set_shader_parameter("restored_light", 0.0)
 	lighting.show()
 	life = 3
@@ -506,15 +509,6 @@ func start_level() -> void:
 	board.configure(levels[level_index])
 	layout_board()
 	board.path_selected.connect(choose_path)
-	if maxi(board.grid_dimensions.x, board.grid_dimensions.y) >= 13:
-		var zoom_button := action("", Rect2(331, 100, 50, 46), Callable())
-		zoom_button.tooltip_text = "Enable magnify mode"
-		zoom_button.draw.connect(draw_zoom_icon.bind(zoom_button))
-		zoom_button.pressed.connect(func():
-			board.toggle_zoom()
-			zoom_button.tooltip_text = "Exit magnify mode" if board.magnify_enabled else "Enable magnify mode"
-			zoom_button.queue_redraw()
-		)
 	if not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
