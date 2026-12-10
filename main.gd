@@ -8,7 +8,7 @@ const NUNITO = preload("res://fonts/Nunito.ttf")
 const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
 const LEVELS_PER_PAGE = 12
 const PLAYABLE_LEVEL_LIMIT = 15
-const LANDSCAPE_LEVELS = [11, 12, 14, 15]
+const ROTATED_BOARD_LEVELS = [11, 12, 14, 15]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -87,18 +87,21 @@ func layout_board() -> void:
 	if level_index >= 10 and level_index < 20:
 		var band_top := hearts.get_rect().end.y + 8.0
 		var band_bottom := minf(band_top + lighting.size.y * 0.7, lighting.size.y)
-		if LANDSCAPE_LEVELS.has(level_index + 1) and lighting.size.x > lighting.size.y:
-			band_bottom = lighting.size.y - 8.0
 		band = Vector2(band_top, band_bottom)
 		max_height = maxf(32.0, band.y - band.x)
 		center_y = (band.x + band.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
-	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
+	var rotated := ROTATED_BOARD_LEVELS.has(level_index + 1)
+	var available := Vector2(max_height, max_width) if rotated else Vector2(max_width, max_height)
+	var step := minf((available.x - 32.0) / spans.x, (available.y - 32.0) / spans.y)
 	board.size = spans * step + Vector2.ONE * 32.0
+	board.pivot_offset = board.size / 2.0
+	board.rotation = PI / 2.0 if rotated else 0.0
 	board.position.x = (page.size.x - board.size.x) / 2.0
 	anchor_vertically(board, 0.5, center_y - page.size.y * 0.5 - board.size.y / 2.0)
 	board.update_grid_geometry()
-	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
+	var footprint := Vector2(board.size.y, board.size.x) if rotated else board.size
+	atmosphere.set_shader_parameter("board_half_size", footprint / 2.0)
 	atmosphere.set_shader_parameter("play_background_band", band)
 
 func is_cleared(index: int) -> bool:
@@ -170,14 +173,7 @@ func center_panel_contents(container: Panel) -> void:
 		var child := page.get_child(index) as Control
 		anchor_vertically(child, 0.5, child.position.y - center_y)
 
-func set_game_orientation(landscape: bool) -> void:
-	if OS.has_feature("mobile"):
-		var orientation := DisplayServer.SCREEN_LANDSCAPE if landscape else DisplayServer.SCREEN_PORTRAIT
-		if DisplayServer.screen_get_orientation() != orientation:
-			DisplayServer.screen_set_orientation(orientation)
-
-func new_page(full_height := false, landscape := false) -> void:
-	set_game_orientation(landscape)
+func new_page(full_height := false) -> void:
 	set_process(false)
 	if is_instance_valid(level_timer):
 		level_timer.stop()
@@ -389,7 +385,7 @@ func show_settings() -> void:
 	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
-	var container := panel(Rect2(26, 103, 428, 492), Color("#fffbf3"), 26, BORDER)
+	var container := panel(Rect2(26, 103, 428, 530), Color("#fffbf3"), 26, BORDER)
 	setting_toggle("Music", "music", 121, true)
 	setting_toggle("Sound", "sound", 197, true)
 	setting_toggle("Vibration", "vibration", 273, false)
@@ -401,6 +397,8 @@ func show_settings() -> void:
 	caption("English", Rect2(315, 362, 105, 62), 18, MUTED, true)
 	unavailable_setting("Restore Purchases", "restore", 438, "Purchases are unavailable in this preview")
 	unavailable_setting("Remove Ads", "ads", 514, "Afterglow currently has no ads")
+	var version: String = ProjectSettings.get_setting("application/config/version")
+	caption("Version %s" % version, Rect2(44, 584, 392, 32), 16, MUTED, true)
 
 	center_panel_contents(container)
 	show_navigation("Settings")
@@ -485,7 +483,7 @@ func sync_music() -> void:
 		music_player.stop()
 
 func start_level() -> void:
-	new_page(true, LANDSCAPE_LEVELS.has(level_index + 1))
+	new_page(true)
 	atmosphere.set_shader_parameter("restored_light", 0.0)
 	lighting.show()
 	life = 3
