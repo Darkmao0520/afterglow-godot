@@ -1,6 +1,7 @@
 extends Control
 
 var rank := 0
+var art: Texture2D
 var pulse := 0.0
 var flash := 0.0
 const AURAS = [Color("#a65ce8"), Color("#8b66ef"), Color("#f27c9b")]
@@ -13,6 +14,20 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var center := size / 2.0 + Vector2(0, sin(pulse * 2.7) * 4.0)
 	var aura: Color = AURAS[rank]
+	var orbit := PackedVector2Array()
+	for i in range(65):
+		var angle := TAU * i / 64.0
+		orbit.append(center + Vector2(94.0 * cos(angle), 32.0 * sin(angle)).rotated(-0.35))
+	draw_polyline(orbit, Color(aura, 0.25), 8, true)
+	draw_polyline(orbit, Color(aura, 0.65), 2, true)
+	if art:
+		var art_size := art.get_size()
+		art_size *= minf(size.x / art_size.x, size.y / art_size.y)
+		draw_texture_rect(art, Rect2(center - art_size / 2.0, art_size), false,
+			Color.WHITE.lerp(Color("#ffbada"), flash * 0.6))
+		return
+	draw_set_transform(center, 0.0, Vector2.ONE * 1.32)
+	center = Vector2.ZERO
 	var radius := 27.0 + rank * 4.0
 	for i in range(4, 0, -1):
 		draw_circle(center, radius + 5.0 * i, Color(aura, 0.08), true, -1, true)

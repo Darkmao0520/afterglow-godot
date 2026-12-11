@@ -10,13 +10,20 @@ const INK = Color("#2c1947")
 const RARITY_MULTIPLIERS = [1.0, 1.25, 1.5, 2.0, 3.0, 5.0]
 const RARITY_COLORS = [Color("#fff8ef"), Color("#93edab"), Color("#88ceff"),
 	Color("#d6a0ff"), Color("#ffd36e"), Color("#ff797e")]
-const ATTACK_NAMES = ["Safe", "Charged", "Divine Gamble"]
+const ATTACK_NAMES = ["SAFE", "CHARGED", "DIVINE"]
+const ATTACK_SYMBOLS = ["◈", "ϟ", "✷"]
+const ATTACK_FILLS = [Color("#104d99"), Color("#651ca0"), Color("#981c45")]
+const FRAME_GOLD = Color("#efaf48")
+const FRAME_INK = Color("#151239")
 const ATTACK_COLORS = [GOLD, Color("#a3dfff"), Color("#ff958a")]
 const ATTACK_MULTIPLIERS = [1, 2, 4]
 const ENERGY_COST = [1, 2, 3]
 const COMBO_THRESHOLDS = [50, 30, 20, 10, 5]
 const COMBO_MULTIPLIERS = [2.5, 2.0, 1.8, 1.5, 1.2]
 const SAVE_PATH = "user://battle-demo.cfg"
+
+@export var battle_backdrop: Texture2D
+@export var enemy_art: Array[Texture2D] = []
 
 var save := ConfigFile.new()
 var page: Control
@@ -32,6 +39,7 @@ var status_label: Label
 var actions: Array[Button] = []
 var finish_button: Button
 var pause_button: Button
+var menu_button: Button
 var music: AudioStreamPlayer
 var sound: AudioStreamPlayer
 var enemy_hp := 0
@@ -54,7 +62,10 @@ var playing := false
 
 func _ready() -> void:
 	theme = Theme.new()
-	theme.default_font = FONT
+	var font := FontVariation.new()
+	font.base_font = FONT
+	font.variation_opentype = {"wght": 720}
+	theme.default_font = font
 	var sky := TextureRect.new()
 	sky.texture = preload("res://assets/images/background.png")
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -131,6 +142,31 @@ func button(message: String, rect: Rect2, callback: Callable, font_size := 20) -
 	place(item, rect)
 	return item
 
+func framed(fill: Color, rim: Color, radius: int) -> StyleBoxFlat:
+	var style := rounded(fill)
+	style.set_corner_radius_all(radius)
+	style.border_color = rim
+	style.set_border_width_all(2)
+	style.shadow_color = Color(rim, 0.24)
+	style.shadow_size = 4
+	return style
+
+func plaque(rect: Rect2, fill: Color, rim: Color, radius := 14) -> void:
+	var panel := Panel.new()
+	panel.mouse_filter = MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", framed(fill, rim, radius))
+	place(panel, rect)
+
+func battle_button(title: String, rect: Rect2, callback: Callable, font_size: int, fill := FRAME_INK) -> Button:
+	var item := button(title, rect, callback, font_size)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		item.add_theme_stylebox_override(state, framed(fill.lightened(0.24) if state != "normal" else fill,
+			GOLD if state != "normal" else FRAME_GOLD, 14))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		item.add_theme_color_override(state, CREAM)
+	item.add_theme_stylebox_override("disabled", framed(Color("#302744"), Color("#685276"), 14))
+	return item
+
 func show_menu() -> void:
 	new_page()
 	write_label("A STAR'S JOURNEY", Rect2(20, 141, 440, 65), 36, GOLD)
@@ -190,9 +226,49 @@ func start_battle(index: int) -> void:
 	busy = false
 	victory = false
 	actions.clear()
+	var scrim := ColorRect.new()
+	scrim.color = Color("#11103b")
+	scrim.color.a = 0.78
+	scrim.mouse_filter = MOUSE_FILTER_IGNORE
+	place(scrim, Rect2(-240, -420, 960, 1680))
+	var header := TextureRect.new()
+	header.texture = battle_backdrop if battle_backdrop else preload("res://assets/images/background.png")
+	header.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	header.modulate = Color("#aca1ff") if not battle_backdrop else Color.WHITE
+	header.mouse_filter = MOUSE_FILTER_IGNORE
+	place(header, Rect2(0, 0, 480, 211))
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.60, 1.0])
+	fade.colors = PackedColorArray([Color("#16113780"), Color("#17113c20"), Color("#211448")])
+	var header_fade := GradientTexture2D.new()
+	header_fade.gradient = fade
+	header_fade.fill_to = Vector2.DOWN
+	var shade := TextureRect.new()
+	shade.texture = header_fade
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = MOUSE_FILTER_IGNORE
+	place(shade, Rect2(0, 0, 480, 211))
+	enemy = Enemy.new()
+	enemy.rank = index
+	if index < enemy_art.size():
+		enemy.art = enemy_art[index]
+	enemy.mouse_filter = MOUSE_FILTER_IGNORE
+	place(enemy, Rect2(124, 24, 232, 137))
+	plaque(Rect2(12, 11, 198, 32), FRAME_INK, FRAME_GOLD, 11)
+	write_label("LV. %02d  ·  %s BATTLE" % [index + 1, data.type.to_upper()], Rect2(12, 11, 198, 32), 15)
+	pause_button = battle_button("Ⅱ", Rect2(413, 10, 53, 43), toggle_pause, 22)
+	pause_button.tooltip_text = "Pause or resume battle"
+	menu_button = battle_button("Menu", Rect2(329, 11, 74, 38), show_menu, 15)
+	menu_button.hide()
+	time_label = write_label("", Rect2(215, 11, 110, 34), 20, GOLD)
+	plaque(Rect2(112, 151, 256, 30), FRAME_INK, FRAME_GOLD)
+	write_label(data.name.to_upper(), Rect2(112, 151, 256, 30), 17)
+
+	plaque(Rect2(23, 217, 434, 334), Color("#101438"), FRAME_GOLD, 20)
 	board = BattleBoard.new()
 	board.clip_contents = true
-	place(board, Rect2(42, 218, 396, 396))
+	place(board, Rect2(31, 231, 418, 312))
 	board.configure(Puzzles.generate(index))
 	var total_base := 0
 	for i in range(board.paths.size()):
@@ -204,37 +280,38 @@ func start_battle(index: int) -> void:
 	max_hp = roundi(total_base * data.factor)
 	enemy_hp = max_hp
 	board.path_selected.connect(attempt)
-	write_label("Battle %d · %s" % [index + 1, data.type], Rect2(25, 13, 332, 43), 24, GOLD)
-	pause_button = button("Pause", Rect2(356, 17, 99, 38), toggle_pause, 17)
-	energy_label = write_label("", Rect2(21, 58, 175, 35), 19, Color("#ff9ba8"))
-	time_label = write_label("", Rect2(318, 58, 134, 35), 19)
-	enemy = Enemy.new()
-	enemy.rank = index
-	enemy.mouse_filter = MOUSE_FILTER_IGNORE
-	place(enemy, Rect2(170, 64, 140, 95))
-	write_label(data.name, Rect2(34, 154, 412, 29), 22)
 	hp_bar = ProgressBar.new()
 	hp_bar.show_percentage = false
 	hp_bar.max_value = max_hp
-	hp_bar.add_theme_stylebox_override("background", rounded(Color("#432553")))
-	hp_bar.add_theme_stylebox_override("fill", rounded(Color("#bc61aa")))
+	hp_bar.add_theme_stylebox_override("background", framed(Color("#25133d"), FRAME_GOLD, 13))
+	hp_bar.add_theme_stylebox_override("fill", framed(Color("#c32459"), Color("#ff688b"), 13))
 	hp_bar.mouse_filter = MOUSE_FILTER_IGNORE
-	place(hp_bar, Rect2(93, 185, 294, 22))
-	hp_label = write_label("", Rect2(93, 183, 294, 26), 15)
-	combo_label = write_label("", Rect2(24, 614, 432, 34), 21, GOLD)
-	status_label = write_label("", Rect2(20, 646, 440, 29), 16)
-	for i in range(3):
-		var item := button("", Rect2(17 + i * 150, 682, 146, 58), select_mode.bind(i), 15)
-		item.toggle_mode = true
-		actions.append(item)
-	var magnify := button("Zoom", Rect2(17, 751, 93, 44), Callable(), 16)
+	place(hp_bar, Rect2(48, 183, 384, 25))
+	hp_label = write_label("", Rect2(48, 183, 384, 25), 16)
+
+	var magnify := battle_button("Zoom", Rect2(27, 212, 76, 32), Callable(), 14)
 	magnify.pressed.connect(func():
 		board.toggle_zoom()
 		magnify.text = "Fit" if board.magnify_enabled else "Zoom")
-	button("Guiding Light", Rect2(117, 751, 145, 44), show_hint, 16)
-	button("Restart", Rect2(269, 751, 93, 44), start_battle.bind(index), 16)
-	button("Menu", Rect2(369, 751, 94, 44), show_menu, 16)
-	finish_button = button("Finish Level", Rect2(146, 682, 188, 58), finish_victory)
+	var damage_toggle := battle_button("DMG •", Rect2(362, 212, 90, 32), Callable(), 14)
+	damage_toggle.pressed.connect(func():
+		board.show_damage = not board.show_damage
+		damage_toggle.text = "DMG •" if board.show_damage else "DMG —"
+		board.queue_redraw())
+
+	plaque(Rect2(27, 560, 153, 24), FRAME_INK, FRAME_GOLD, 8)
+	write_label("STAR ENERGY", Rect2(27, 560, 153, 24), 14)
+	energy_label = write_label("", Rect2(27, 584, 153, 37), 27, GOLD)
+	plaque(Rect2(202, 562, 251, 53), FRAME_INK, FRAME_GOLD, 18)
+	combo_label = write_label("", Rect2(202, 562, 251, 53), 23, GOLD)
+	status_label = write_label("", Rect2(24, 617, 432, 22), 15)
+	for i in range(3):
+		var item := battle_button("", Rect2(23 + i * 147, 642, 140, 105), select_mode.bind(i), 17, ATTACK_FILLS[i])
+		item.toggle_mode = true
+		actions.append(item)
+	battle_button("✦  Guiding Light", Rect2(23, 765, 209, 47), show_hint, 19)
+	battle_button("↻  Restart", Rect2(248, 765, 209, 47), start_battle.bind(index), 19)
+	finish_button = battle_button("Finish Level", Rect2(126, 653, 228, 65), finish_victory, 23)
 	finish_button.hide()
 	playing = true
 	update_hud()
@@ -269,12 +346,11 @@ func select_mode(index: int) -> void:
 func update_hud() -> void:
 	hp_bar.value = enemy_hp
 	hp_label.text = "%d / %d HP" % [enemy_hp, max_hp]
-	energy_label.text = "%s%s  Energy" % ["♥".repeat(energy), "♡".repeat(3 - energy)]
+	energy_label.text = "%s%s" % ["★ ".repeat(energy), "☆ ".repeat(3 - energy)]
 	combo_label.text = "Combo %d  ·  ×%.1f" % [combo, combo_multiplier()]
-	actions[0].text = "Safe ×1\nMiss −1 energy"
-	actions[1].text = "Charged ×2 · %d left\nMiss −2 energy" % uses[1]
-	actions[2].text = "Divine ×4 · %d left\nMiss ends battle" % uses[2]
+	var risks := ["Miss −1 energy", "%d / 2 · Miss −2" % uses[1], "%d / 1 · Fatal miss" % uses[2]]
 	for i in range(actions.size()):
+		actions[i].text = "%s  %s\n×%d\n%s" % [ATTACK_SYMBOLS[i], ATTACK_NAMES[i], ATTACK_MULTIPLIERS[i], risks[i]]
 		actions[i].set_pressed_no_signal(i == mode)
 		actions[i].disabled = busy or paused or (i > 0 and uses[i] == 0)
 	pause_button.disabled = busy or victory
@@ -288,7 +364,8 @@ func toggle_pause() -> void:
 	if busy or victory:
 		return
 	paused = not paused
-	pause_button.text = "Resume" if paused else "Pause"
+	pause_button.text = "▶" if paused else "Ⅱ"
+	menu_button.visible = paused
 	status_label.text = "Paused" if paused else ""
 	update_hud()
 
@@ -414,7 +491,7 @@ func begin_victory() -> void:
 	light.modulate.a = 0.0
 	light.mouse_filter = MOUSE_FILTER_IGNORE
 	place(light, Rect2(-240, -420, 960, 1680))
-	page.move_child(light, 0)
+	page.move_child(light, 1)
 	var tween := page.create_tween().set_parallel()
 	tween.tween_property(light, "modulate:a", 0.27, 0.7)
 	tween.tween_property(enemy, "modulate:a", 0.0, 0.64)
