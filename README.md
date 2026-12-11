@@ -1,5 +1,13 @@
 # Afterglow
 
+## A Star’s Journey — Battle Demo
+
+**[Download Battle Demo v0.1.1 for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v0.1.1-battle-demo/AStarsJourney_Demo_v0.1.1.apk)**
+
+See the [Battle Demo guide](demo/README.md) for gameplay and local build instructions.
+
+## Afterglow campaign
+
 Afterglow is an arrow puzzle built with Godot 4. Solve 15 playable puzzles to restore light to a fading world.
 
 **[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.31-android/afterglow-android-v1.0.31.apk)**
