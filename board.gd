@@ -11,6 +11,7 @@ const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
 
 var paths: Array = []
 var arrow_colors: Dictionary = {}
+var light_background := false
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
@@ -419,6 +420,8 @@ func _draw_path(index: int) -> void:
 	if blocked:
 		color = Color("#ff9685")
 		offset = heading * sin(motion * PI) * minf(10.0, spacing * 0.18)
+	if light_background:
+		color = color.darkened(0.56)
 	var points := PackedVector2Array()
 	for cell in paths[index]:
 		points.append(_point(cell) + offset)

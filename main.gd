@@ -5,7 +5,9 @@ const AFTERGLOW = preload("res://afterglow.gdshader")
 const MUSIC = preload("res://audio/afterglow.ogg")
 const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
-const BACKGROUND_IMAGE = preload("res://assets/images/background.png")
+const GAME_LOGO = preload("res://assets/images/game_logo.png")
+const LIGHT_BACKGROUND = Color("#ADD8E6")
+const DARK_BACKGROUND = Color("#191970")
 const LEVELS_PER_PAGE = 12
 const PLAYABLE_LEVEL_LIMIT = 15
 const ROTATED_BOARD_LEVELS = [11, 12, 14, 15]
@@ -21,7 +23,8 @@ const MINT = Color("#88f1cb")
 var interface_font := FontVariation.new()
 var music_player := AudioStreamPlayer.new()
 var sound_player := AudioStreamPlayer.new()
-var background: TextureRect
+var background: ColorRect
+var light_background := false
 var lighting: ColorRect
 var atmosphere := ShaderMaterial.new()
 var light_tween: Tween
@@ -42,10 +45,7 @@ func _ready() -> void:
 	interface_font.base_font = NUNITO
 	interface_font.variation_opentype = {"wght": 800}
 	theme.default_font = interface_font
-	background = TextureRect.new()
-	background.texture = BACKGROUND_IMAGE
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	background = ColorRect.new()
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -62,6 +62,7 @@ func _ready() -> void:
 
 	levels = JSON.parse_string(FileAccess.get_file_as_string("res://levels.json"))
 	progress.load("user://progress.cfg")
+	apply_background(progress.get_value("settings", "light_background", false))
 	music_player.stream = MUSIC.duplicate()
 	music_player.stream.loop = true
 	music_player.volume_db = -17.0
@@ -197,24 +198,28 @@ func new_page(full_height := false) -> void:
 
 func show_home() -> void:
 	new_page(true)
-	var title := caption("Afterglow Escapes", Rect2(20, 0, 440, 88), 46, CREAM, true)
-	title.add_theme_color_override("font_outline_color", PLUM)
-	title.add_theme_constant_override("outline_size", 5)
-	anchor_vertically(title, 0.5, -354.0)
+	var logo := TextureRect.new()
+	logo.texture = GAME_LOGO
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place(logo, Rect2(26, 0, 428, 320))
+	anchor_vertically(logo, 0.5, -306.0)
 
-	var artwork := panel(Rect2(30, 0, 420, 355), PLUM, 32)
-	anchor_vertically(artwork, 0.5, -251.5)
-	artwork.pivot_offset = artwork.size / 2.0
-	artwork.scale = Vector2.ONE * 0.74
-	var illustration := Control.new()
-	illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	artwork.add_child(illustration)
-	illustration.draw.connect(draw_home_art.bind(illustration))
-
-	var play := action("▶  Replay" if is_cleared(level_index) else "▶  Play",
-		Rect2(62, 0, 356, 70), start_level, true)
-	play.add_theme_font_size_override("font_size", 29)
-	anchor_vertically(play, 0.5, 104.0)
+	var play := action("", Rect2(192, 0, 96, 96), start_level, true)
+	play.tooltip_text = "Play"
+	play.accessibility_name = "Play"
+	play.add_theme_stylebox_override("normal", box(CORAL, 48))
+	play.add_theme_stylebox_override("hover", box(CORAL.lightened(0.12), 48, BORDER))
+	play.add_theme_stylebox_override("pressed", box(CORAL.darkened(0.1), 48, BORDER))
+	play.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 48, CREAM))
+	play.draw.connect(func():
+		var center := play.size / 2.0
+		play.draw_colored_polygon(PackedVector2Array([
+			center + Vector2(-10, -17), center + Vector2(18, 0), center + Vector2(-10, 17)
+		]), Color.WHITE)
+	)
+	anchor_vertically(play, 0.5, 60.0)
 
 	show_navigation("Home")
 
@@ -348,33 +353,22 @@ func open_level(index: int) -> void:
 	level_index = index
 	start_level()
 
-func draw_home_art(art: Control) -> void:
-	var sun := Vector2(252, 158)
-	art.draw_circle(sun, 119, Color("#60305c"), true, -1.0, true)
-	art.draw_circle(sun, 94, Color("#b94e65"), true, -1.0, true)
-	art.draw_circle(sun, 70, Color("#ed8261"), true, -1.0, true)
-	art.draw_circle(sun, 48, Color("#ffc077"), true, -1.0, true)
+func apply_background(light: bool) -> void:
+	light_background = light
+	background.color = LIGHT_BACKGROUND if light else DARK_BACKGROUND
+	atmosphere.set_shader_parameter("background_color", Vector3(background.color.r, background.color.g, background.color.b))
 
-	for point: Vector2 in [Vector2(60, 89), Vector2(100, 52), Vector2(350, 65),
-			Vector2(369, 185), Vector2(306, 288), Vector2(59, 287)]:
-		art.draw_circle(point, 3.0, Color("#ffcf9f"), true, -1.0, true)
-
-	draw_home_arrow(art, PackedVector2Array([Vector2(53, 220), Vector2(113, 220),
-		Vector2(113, 116), Vector2(179, 116)]), Color("#cbb1ff"))
-	draw_home_arrow(art, PackedVector2Array([Vector2(85, 277), Vector2(186, 277),
-		Vector2(186, 198), Vector2(327, 198)]), Color("#fff0b0"))
-	draw_home_arrow(art, PackedVector2Array([Vector2(235, 314), Vector2(235, 250),
-		Vector2(348, 250)]), Color("#88f1cb"))
-
-func draw_home_arrow(art: Control, points: PackedVector2Array, color: Color) -> void:
-	art.draw_polyline(points, color, 16.0, true)
-	for point in points:
-		art.draw_circle(point, 8.0, color, true, -1.0, true)
-	var head := points[-1]
-	var heading := (head - points[-2]).normalized()
-	var wing := heading.orthogonal() * 17.0
-	art.draw_colored_polygon(PackedVector2Array([head + heading * 21.0,
-		head - heading * 6.0 + wing, head - heading * 6.0 - wing]), color)
+func draw_background_icon(toggle: Button) -> void:
+	var center := Vector2(20, toggle.size.y / 2.0)
+	if light_background:
+		toggle.draw_circle(center, 4.5, PLUM, true, -1.0, true)
+		for ray in range(8):
+			var direction := Vector2.from_angle(ray * TAU / 8.0)
+			toggle.draw_line(center + direction * 7.0, center + direction * 10.0, PLUM, 1.5, true)
+	else:
+		toggle.draw_arc(center, 8.0, 0.8, TAU - 0.8, 24, PLUM, 2.0, true)
+		toggle.draw_arc(center + Vector2(9, 0), 6.7,
+			2.11, 4.17, 18, PLUM, 2.0, true)
 
 func show_settings() -> void:
 	new_page(true)
@@ -384,20 +378,32 @@ func show_settings() -> void:
 	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
-	var container := panel(Rect2(26, 103, 428, 530), Color("#fffbf3"), 26, BORDER)
-	setting_toggle("Music", "music", 121, true)
-	setting_toggle("Sound", "sound", 197, true)
-	setting_toggle("Vibration", "vibration", 273, false)
-	panel(Rect2(44, 346, 392, 1), BORDER, 0)
+	var container := panel(Rect2(26, 103, 428, 606), Color("#fffbf3"), 26, BORDER)
+	panel(Rect2(44, 121, 392, 62), LILAC, 16)
+	caption("Background", Rect2(65, 121, 224, 62), 24, PLUM)
+	var appearance := action("   Light" if light_background else "   Dark", Rect2(313, 131, 105, 42), Callable())
+	appearance.tooltip_text = "Switch between light and dark backgrounds"
+	appearance.draw.connect(draw_background_icon.bind(appearance))
+	appearance.pressed.connect(func():
+		apply_background(not light_background)
+		progress.set_value("settings", "light_background", light_background)
+		progress.save("user://progress.cfg")
+		appearance.text = "   Light" if light_background else "   Dark"
+		appearance.queue_redraw()
+	)
+	setting_toggle("Music", "music", 197, true)
+	setting_toggle("Sound", "sound", 273, true)
+	setting_toggle("Vibration", "vibration", 349, false)
+	panel(Rect2(44, 422, 392, 1), BORDER, 0)
 
-	var language := panel(Rect2(44, 362, 392, 62), LILAC, 16)
+	var language := panel(Rect2(44, 438, 392, 62), LILAC, 16)
 	language.draw.connect(draw_setting_icon.bind(language, "language"))
-	caption("Language", Rect2(112, 362, 180, 62), 24, PLUM)
-	caption("English", Rect2(315, 362, 105, 62), 18, MUTED, true)
-	unavailable_setting("Restore Purchases", "restore", 438, "Purchases are unavailable in this preview")
-	unavailable_setting("Remove Ads", "ads", 514, "Afterglow currently has no ads")
+	caption("Language", Rect2(112, 438, 180, 62), 24, PLUM)
+	caption("English", Rect2(315, 438, 105, 62), 18, MUTED, true)
+	unavailable_setting("Restore Purchases", "restore", 514, "Purchases are unavailable in this preview")
+	unavailable_setting("Remove Ads", "ads", 590, "Afterglow currently has no ads")
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	caption("Version %s" % version, Rect2(44, 584, 392, 32), 16, MUTED, true)
+	caption("Version %s" % version, Rect2(44, 660, 392, 32), 16, MUTED, true)
 
 	center_panel_contents(container)
 	show_navigation("Settings")
@@ -500,6 +506,7 @@ func start_level() -> void:
 	hint.tooltip_text = "Hint"
 
 	board = Board.new()
+	board.light_background = light_background
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
 	page.move_child(board, 0)

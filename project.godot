@@ -2,7 +2,8 @@ config_version=5
 
 [application]
 config/name="Afterglow"
-config/version="1.0.31"
+config/icon="res://assets/images/game_logo.png"
+config/version="1.0.32"
 run/main_scene="res://main.tscn"
 
 [display]
