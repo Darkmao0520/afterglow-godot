@@ -6,11 +6,10 @@ const DARK_BACKGROUND = Color("#191970")
 const LIGHT_BACKGROUND = Color("#ADD8E6")
 const GRADIENT_STOPS = [0.0, 0.5, 0.8, 1.0]
 const DARK_GRADIENT = [Color("#60A5FA"), Color("#93C5FD"), Color("#DBEAFE"), Color.WHITE]
-const LIGHT_GRADIENT = [Color("#6B7280"), Color("#9CA3AF"), Color("#D1D5DB"), Color.WHITE]
+const LIGHT_HEAD = Color("#1F2937")
+const LIGHT_GRADIENT = [Color.WHITE, Color("#9CA3AF"), Color("#4B5563"), LIGHT_HEAD]
 const DARK_ACCENTS = [Color("#FFD166"), Color("#FF8A80"), Color("#80EDB5"),
 	Color("#67E8F9"), Color("#C4B5FD"), Color("#FFB38A")]
-const LIGHT_ACCENTS = [Color("#B45309"), Color("#B91C1C"), Color("#166534"),
-	Color("#1D4ED8"), Color("#6D28D9"), Color("#115E59")]
 const COLORED_FRACTION := 0.20
 const ACCENT_BLEND := 0.50
 const COSMETIC_SEED := 820143
@@ -35,9 +34,8 @@ static var dark_texture := make_gradient_texture(DARK_GRADIENT)
 static var light_texture := make_gradient_texture(LIGHT_GRADIENT)
 static var universal_texture := make_gradient_texture(UNIVERSAL_GRADIENT)
 static var dark_accent_textures := make_accent_textures(DARK_GRADIENT, DARK_ACCENTS)
-static var light_accent_textures := make_accent_textures(LIGHT_GRADIENT, LIGHT_ACCENTS)
 static var dark_escape_trail := make_trail_gradient(Color("#93C5FD"), Color("#DBEAFE"))
-static var light_escape_trail := make_trail_gradient(Color("#64748B"), Color.WHITE)
+static var light_escape_trail := make_trail_gradient(Color("#64748B"), Color("#374151"))
 
 func restore(config: ConfigFile) -> void:
 	light_background = config.get_value("settings", "light_background", false)
@@ -62,14 +60,18 @@ func secondary_text() -> Color:
 	return Color("#344B68") if light_background else LIGHT_BACKGROUND
 
 func gradient_texture(palette_index := -1, allow_universal := true) -> GradientTexture2D:
+	if light_background:
+		return light_texture
 	if palette_index >= 0:
-		return light_accent_textures[palette_index] if light_background else dark_accent_textures[palette_index]
+		return dark_accent_textures[palette_index]
 	if universal_palette and allow_universal:
 		return universal_texture
-	return light_texture if light_background else dark_texture
+	return dark_texture
 
-func accent_color(palette_index: int) -> Color:
-	return LIGHT_ACCENTS[palette_index] if light_background else DARK_ACCENTS[palette_index]
+func arrowhead_color(palette_index: int, default_color: Color) -> Color:
+	if light_background:
+		return LIGHT_HEAD
+	return default_color if palette_index < 0 else DARK_ACCENTS[palette_index]
 
 static func load_arrow_assignments(config: ConfigFile, level: int, arrow_count: int) -> PackedInt32Array:
 	var assignments := PackedInt32Array()

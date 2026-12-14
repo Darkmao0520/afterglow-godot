@@ -4,8 +4,11 @@ var head_color := Color.WHITE
 var resting_points := PackedVector2Array()
 var moving_points := PackedVector2Array()
 var path_length := 0.0
-var trail := Line2D.new()
-var trail_points := PackedVector2Array()
+const TRAIL_DOT_COUNT := 8
+
+var trail := Node2D.new()
+var trail_length := 0.0
+var trail_gradient: Gradient
 
 var accent := Line2D.new()
 var outline := Line2D.new()
@@ -18,7 +21,9 @@ var last_heading := Vector2.ZERO
 
 func _ready() -> void:
 	trail.hide()
-	for line in [trail, accent, outline, body]:
+	add_child(trail)
+	trail.draw.connect(draw_escape_trail)
+	for line in [accent, outline, body]:
 		line.joint_mode = Line2D.LINE_JOINT_ROUND
 		line.round_precision = 6
 		line.antialiased = true
@@ -39,7 +44,6 @@ func set_geometry(points: PackedVector2Array, stroke: float, border_width: float
 	for i in range(1, points.size()):
 		path_length += points[i - 1].distance_to(points[i])
 	body.width = stroke
-	trail.width = stroke * 0.75
 	outline.width = stroke + border_width * 2.0
 	accent.width = outline.width + minf(3.0, stroke * 0.55)
 	head_outline.polygon = triangle(head_radius + border_width)
@@ -95,36 +99,38 @@ func update_slither(heading: Vector2, travel: float) -> void:
 	moving_points[0] = resting_points[-1] + heading * remaining
 	moving_points[1] = head
 
-func update_escape_trail(heading: Vector2, travel: float, trail_length: float, gradient: Gradient) -> void:
-	if travel <= 0.0 or gradient == null:
+func update_escape_trail(length: float, gradient: Gradient) -> void:
+	if last_travel <= 0.0 or gradient == null:
 		clear_escape_trail()
 		return
-	var first := maxf(0.0, travel - trail_length)
-	var tail_search := first
-	var distance := 0.0
-	var found_start := false
-	trail_points.clear()
-	for i in range(1, resting_points.size()):
-		var segment_length := resting_points[i - 1].distance_to(resting_points[i])
-		if not found_start and tail_search < segment_length:
-			trail_points.append(resting_points[i - 1].move_toward(resting_points[i], tail_search))
-			found_start = true
-		tail_search -= segment_length
-		distance += segment_length
-		if distance >= travel:
-			break
-		if found_start:
-			trail_points.append(resting_points[i])
-	if not found_start:
-		trail_points.append(resting_points[-1] + heading * (first - path_length))
-	trail_points.append(moving_points[0])
-	if trail.gradient != gradient:
-		trail.gradient = gradient
-	trail.points = trail_points
+	trail_length = length
+	trail_gradient = gradient
 	trail.show()
+	trail.queue_redraw()
+
+func draw_escape_trail() -> void:
+	var step := trail_length / TRAIL_DOT_COUNT
+	var nearest := floorf((last_travel - step * 0.5) / step) * step
+	var max_radius := clampf(body.width * 0.55, 1.2, 2.4)
+	for i in range(TRAIL_DOT_COUNT):
+		var distance := nearest - step * i
+		if distance < 0.0:
+			break
+		var strength := clampf(1.0 - (last_travel - distance) / trail_length, 0.0, 1.0)
+		var ink := trail_gradient.sample(strength)
+		trail.draw_circle(point_along_escape(distance), lerpf(0.5, max_radius, strength),
+			ink, true, -1.0, true)
+
+func point_along_escape(distance: float) -> Vector2:
+	var remaining := distance
+	for i in range(1, resting_points.size()):
+		var start := resting_points[i - 1]
+		var end := resting_points[i]
+		var segment_length := start.distance_to(end)
+		if remaining <= segment_length:
+			return start.move_toward(end, remaining)
+		remaining -= segment_length
+	return resting_points[-1] + last_heading * remaining
 
 func clear_escape_trail() -> void:
-	if trail.visible:
-		trail.hide()
-		trail.clear_points()
-		trail_points.clear()
+	trail.hide()

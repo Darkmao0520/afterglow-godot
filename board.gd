@@ -48,12 +48,11 @@ func _ready() -> void:
 	hint_callout.draw.connect(draw_hint_callout)
 
 func set_arrow_theme(value: ArrowTheme) -> void:
-	if arrow_theme.changed.is_connected(update_grid_geometry):
-		arrow_theme.changed.disconnect(update_grid_geometry)
+	if arrow_theme.changed.is_connected(queue_redraw):
+		arrow_theme.changed.disconnect(queue_redraw)
 	arrow_theme = value
-	arrow_theme.changed.connect(update_grid_geometry)
-	if not arrow_visuals.is_empty():
-		update_grid_geometry()
+	arrow_theme.changed.connect(queue_redraw)
+	queue_redraw()
 
 func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
 	for visual in arrow_visuals:
@@ -103,8 +102,7 @@ func update_grid_geometry() -> void:
 	update_grid_dashes()
 	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
 	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
-	# In Light Mode the tip uses the same spacing-based size as the shaft stroke.
-	var head_radius := stroke if arrow_theme.light_background else minf(8.0, spacing * 0.29)
+	var head_radius := minf(8.0, spacing * 0.29)
 	for index in range(arrow_visuals.size()):
 		var points := PackedVector2Array()
 		for cell in paths[index]:
@@ -159,6 +157,7 @@ func reset() -> void:
 			obstacles[cell] = true
 	active.assign(range(paths.size()))
 	for visual in arrow_visuals:
+		visual.clear_escape_trail()
 		visual.show()
 	clear_hint()
 	queue_redraw()
@@ -232,7 +231,7 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		var exit_distance := distance_to_edge(arrow_visuals[index].resting_points[-1], heading)
 		var travel := length + exit_distance + 4.0
 		animations[index]["travel"] = travel
-		tween.tween_method(_update_motion.bind(index), 0.0, travel, travel / SLITHER_SPEED)
+		tween.tween_method(_update_motion.bind(index), 0.0, travel, maxf(0.22, travel / SLITHER_SPEED))
 	await tween.finished
 	animations.erase(index)
 	if not is_blocked:
@@ -515,7 +514,7 @@ func _draw_path(index: int) -> void:
 	visual.modulate.a = opacity
 	visual.set_motion(heading, travel)
 	var trail_gradient := arrow_theme.escape_trail_gradient() if arrow_theme.visual_effects else null
-	visual.update_escape_trail(heading, travel, minf(24.0, spacing * 0.65), trail_gradient)
+	visual.update_escape_trail(clampf(spacing * 2.0, 44.0, 88.0), trail_gradient)
 	var palette_index := palette_indices[index]
 	var texture := arrow_theme.gradient_texture(palette_index, allow_universal_palette)
 	if visual.body.texture != texture:
@@ -525,7 +524,7 @@ func _draw_path(index: int) -> void:
 	if visual.outline.default_color != outline_color:
 		visual.outline.default_color = outline_color
 		visual.head_outline.color = outline_color
-	var head_color := visual.head_color if palette_index < 0 else arrow_theme.accent_color(palette_index)
+	var head_color := arrow_theme.arrowhead_color(palette_index, visual.head_color)
 	if visual.head_fill.color != head_color:
 		visual.head_fill.color = head_color
 	var has_feedback := color_override.a > 0.0 and color_override.a < 1.0

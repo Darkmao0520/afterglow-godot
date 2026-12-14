@@ -344,7 +344,16 @@ func show_levels(page_index := -1) -> void:
 	var column_count := 3
 	var tile_size := Vector2(116, 109)
 	var gap := 14.0
-	var container := panel(Rect2(30, 106, 420, 604), PANEL_FILL, 26, BORDER)
+	var padding := 22.0
+	var row_count := ceili(float(last - first) / column_count)
+	var grid_height := row_count * tile_size.y + maxi(0, row_count - 1) * gap
+	var has_pagination := level_count > LEVELS_PER_PAGE
+	var pagination_height := 52.0
+	var panel_height := grid_height + padding * 2.0
+	if has_pagination:
+		panel_height += gap + pagination_height
+	var container := panel(Rect2(30, 106, 420, panel_height), PANEL_FILL, 26, BORDER)
+	var grid_origin := container.position + Vector2.ONE * padding
 	for index in range(first, last):
 		var locked := is_level_locked(index)
 		var complete := not locked and is_cleared(index)
@@ -352,7 +361,7 @@ func show_levels(page_index := -1) -> void:
 		var fill := MINT if complete else CORAL if current else LILAC
 		var ink := Color.WHITE if current else PLUM
 		var slot := index - first
-		var position := Vector2(52, 130) + Vector2(slot % column_count, floori(float(slot) / column_count)) * (tile_size + Vector2.ONE * gap)
+		var position := grid_origin + Vector2(slot % column_count, floori(float(slot) / column_count)) * (tile_size + Vector2.ONE * gap)
 		var tile := action(str(index + 1), Rect2(position, tile_size), open_level.bind(index),
 			false, fill, ink)
 		tile.disabled = locked
@@ -375,13 +384,14 @@ func show_levels(page_index := -1) -> void:
 			style.shadow_offset = Vector2(0, 3)
 			tile.add_theme_stylebox_override(state, style)
 		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink))
-	if level_count > LEVELS_PER_PAGE:
-		var previous := action("‹", Rect2(64, 642, 59.8, 51.75), show_levels.bind(page_index - 1))
+	if has_pagination:
+		var pagination_y := grid_origin.y + grid_height + gap
+		var previous := action("‹", Rect2(64, pagination_y, 59.8, pagination_height), show_levels.bind(page_index - 1))
 		previous.add_theme_font_size_override("font_size", 23)
 		previous.disabled = first == 0
 		previous.tooltip_text = "Previous levels"
-		caption("%d – %d" % [first + 1, last], Rect2(130, 645, 220, 45), 21, PLUM, true)
-		var next := action("›", Rect2(356, 642, 59.8, 51.75), show_levels.bind(page_index + 1))
+		caption("%d – %d" % [first + 1, last], Rect2(130, pagination_y, 220, pagination_height), 21, PLUM, true)
+		var next := action("›", Rect2(356, pagination_y, 59.8, pagination_height), show_levels.bind(page_index + 1))
 		next.add_theme_font_size_override("font_size", 23)
 		next.disabled = last == level_count
 		next.tooltip_text = "Next levels"
