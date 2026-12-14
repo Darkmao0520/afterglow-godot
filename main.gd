@@ -10,6 +10,7 @@ const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const FirstLightTutorial = preload("res://scripts/tutorial/first_light_tutorial.gd")
 const TutorialPointer = preload("res://scripts/tutorial/tutorial_pointer.gd")
 const LEVELS_PER_PAGE = 12
+const HINT_PHRASES := ["me!", "here!", "tap me!", "hi!", "yo!"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -39,6 +40,7 @@ var hearts: Label
 var level_timer: Timer
 var clock_label: Label
 var hint: Button
+var next_hint_phrase := 0
 var life := 3
 var level_index := 0
 var levels: Array = []
@@ -70,7 +72,7 @@ func _ready() -> void:
 	lighting.hide()
 	add_child(lighting)
 	lighting.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	lighting.resized.connect(update_atmosphere_size)
+	lighting.resized.connect(update_atmosphere_size, CONNECT_DEFERRED)
 	update_atmosphere_size()
 
 	levels = JSON.parse_string(FileAccess.get_file_as_string("res://levels.json"))
@@ -107,6 +109,8 @@ func update_atmosphere_size() -> void:
 	atmosphere.set_shader_parameter("viewport_size", lighting.size)
 	if is_instance_valid(board) and board.get_parent() == page:
 		layout_board()
+		if tutorial != null and is_instance_valid(tutorial_footer):
+			layout_tutorial_prompt()
 		refresh_tutorial_pointer.call_deferred()
 
 func layout_board() -> void:
@@ -273,6 +277,7 @@ func new_page(full_height := false) -> void:
 	if light_tween and light_tween.is_running():
 		light_tween.kill()
 	lighting.hide()
+	atmosphere.set_shader_parameter("completion_glow", 0.0)
 	discard_page()
 	page = Control.new()
 	add_child(page)
@@ -666,24 +671,29 @@ func restart_level() -> void:
 func setup_tutorial() -> void:
 	hint.disabled = true
 	tutorial_footer = panel(Rect2(24, 0, 432, 176), PANEL_FILL, 24, BORDER)
-	anchor_vertically(tutorial_footer, 1.0, -184.0)
 	tutorial_message = caption("", Rect2(44, 0, 392, 63), 19, PLUM, true)
 	tutorial_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	anchor_vertically(tutorial_message, 1.0, -178.0)
 	tutorial_illustration = Control.new()
 	tutorial_illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	place(tutorial_illustration, Rect2(150, 0, 180, 45))
-	anchor_vertically(tutorial_illustration, 1.0, -113.0)
 	tutorial_illustration.draw.connect(draw_blocking_example.bind(tutorial_illustration))
 	tutorial_skip = action("Skip tutorial", Rect2(44, 0, 152, 48), skip_tutorial)
-	anchor_vertically(tutorial_skip, 1.0, -64.0)
 	tutorial_next = action("Start", Rect2(284, 0, 152, 48), tutorial.advance_prompt, true)
-	anchor_vertically(tutorial_next, 1.0, -64.0)
+	layout_tutorial_prompt()
 	tutorial_pointer = TutorialPointer.new()
 	page.add_child(tutorial_pointer)
 	tutorial_pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tutorial.changed.connect(refresh_tutorial)
 	refresh_tutorial()
+
+func layout_tutorial_prompt() -> void:
+	var board_bottom := board.get_rect().end.y
+	var top := (board_bottom + page.size.y - tutorial_footer.size.y) * 0.5
+	anchor_vertically(tutorial_footer, 0.0, top)
+	anchor_vertically(tutorial_message, 0.0, top + 6.0)
+	anchor_vertically(tutorial_illustration, 0.0, top + 71.0)
+	anchor_vertically(tutorial_skip, 0.0, top + 120.0)
+	anchor_vertically(tutorial_next, 0.0, top + 120.0)
 
 func refresh_tutorial() -> void:
 	var step := tutorial.step
@@ -817,7 +827,8 @@ func show_hint() -> void:
 		return
 	var index: int = board.find_hint()
 	if index >= 0:
-		board.animate_hint(index)
+		board.animate_hint(index, HINT_PHRASES[next_hint_phrase])
+		next_hint_phrase = (next_hint_phrase + 1) % HINT_PHRASES.size()
 
 func choose_path(index: int) -> void:
 	if finished or not board.can_select(index):
@@ -849,6 +860,8 @@ func choose_path(index: int) -> void:
 		var restored := 1.0 - float(board.active.size()) / float(board.paths.size())
 		light_tween = board.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		light_tween.tween_property(atmosphere, "shader_parameter/restored_light", restored, 0.6)
+		if board.active.is_empty():
+			light_tween.parallel().tween_property(atmosphere, "shader_parameter/completion_glow", 1.0, 0.8)
 	if board.active.is_empty():
 		if tutorial != null and tutorial.step == FirstLightTutorial.Step.COMPLETED:
 			progress.set_value("tutorial", "tutorial_completed", true)
@@ -871,10 +884,10 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	if tutorial_completed:
 		message = FirstLightTutorial.MESSAGES[FirstLightTutorial.Step.COMPLETED]
 	var long_message := first_light_completed or tutorial_completed
-	var result := caption(message, Rect2(52, 0, 376, 58), 22 if long_message else 32, PLUM, true)
-	if long_message:
-		result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	anchor_vertically(result, 0.5, -73.0)
+	var result := caption("", Rect2(66, 0, 348, 68), 20 if long_message else 32, PLUM, true)
+	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result.text = message
+	anchor_vertically(result, 0.5, -77.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
 	if won and not first_light_completed and level_index + 1 < levels.size():

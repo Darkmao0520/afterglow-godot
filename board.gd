@@ -34,12 +34,18 @@ var active: Array[int] = []
 var highlighted := -1
 var hint_progress := 0.0
 var hint_tween: Tween
+var hint_phrase := ""
+var hint_callout := Node2D.new()
+var hint_bubble_style := StyleBoxFlat.new()
 var animations: Dictionary = {}
 var arrow_layer := Node2D.new()
 var arrow_visuals: Array[ArrowVisual] = []
 
 func _ready() -> void:
 	add_child(arrow_layer)
+	add_child(hint_callout)
+	hint_bubble_style.set_corner_radius_all(10)
+	hint_callout.draw.connect(draw_hint_callout)
 
 func set_arrow_theme(value: ArrowTheme) -> void:
 	if arrow_theme.changed.is_connected(queue_redraw):
@@ -277,9 +283,10 @@ func set_pan(value: Vector2) -> void:
 	pan = value.clamp(-limit, limit)
 	queue_redraw()
 
-func animate_hint(index: int) -> void:
+func animate_hint(index: int, phrase := "") -> void:
 	clear_hint()
 	highlighted = index
+	hint_phrase = phrase
 	focus_hint()
 	hint_tween = create_tween()
 	hint_tween.tween_method(update_hint, 0.0, 1.0, ArrowTheme.HINT_DURATION)
@@ -442,6 +449,35 @@ func _draw() -> void:
 	for index in active:
 		_draw_path(index)
 	draw_set_transform(Vector2.ZERO)
+	hint_callout.queue_redraw()
+
+func draw_hint_callout() -> void:
+	if highlighted < 0 or hint_phrase.is_empty():
+		return
+	var tip := arrow_layer.transform * _point(paths[highlighted][-1])
+	var bounds := Rect2(Vector2.ONE * 3.0, size - Vector2.ONE * 6.0)
+	if not bounds.grow(3.0).has_point(tip):
+		return
+	var font := get_theme_default_font()
+	var font_size := 18
+	var text_width := font.get_string_size(hint_phrase, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var bubble_size := Vector2(ceilf(text_width) + 20.0, 30.0)
+	var side := Vector2.RIGHT if tip.x + bubble_size.x + 16.0 <= bounds.end.x else Vector2.LEFT
+	var start := tip + Vector2(side.x * (16.0 + bubble_size.x * 0.5), -18.0) - bubble_size * 0.5
+	var bubble := Rect2(start.clamp(bounds.position, (bounds.end - bubble_size).max(bounds.position)),
+		bubble_size)
+	var edge_x := bubble.position.x if side.x > 0 else bubble.end.x
+	var edge_y := clampf(tip.y, bubble.position.y + 8.0, bubble.end.y - 8.0)
+	var fill := Color("#191970") if arrow_theme.light_background else Color("#FFD166")
+	var ink := Color.WHITE if arrow_theme.light_background else Color("#191970")
+	hint_bubble_style.bg_color = fill
+	hint_callout.draw_colored_polygon(PackedVector2Array([
+		tip + side * 4.0, Vector2(edge_x + side.x, edge_y - 5.0),
+		Vector2(edge_x + side.x, edge_y + 5.0)]), fill)
+	hint_callout.draw_style_box(hint_bubble_style, bubble)
+	var baseline := (bubble.size.y - font.get_height(font_size)) * 0.5 + font.get_ascent(font_size)
+	hint_callout.draw_string(font, bubble.position + Vector2(10.0, baseline), hint_phrase,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 
 func _draw_path(index: int) -> void:
 	var visual := arrow_visuals[index]
