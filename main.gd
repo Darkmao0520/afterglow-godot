@@ -135,11 +135,20 @@ func layout_board() -> void:
 		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
-	board.size = spans * step + Vector2.ONE * 32.0
-	board.position.x = (page.size.x - board.size.x) / 2.0
-	anchor_vertically(board, 0.5, center_offset - board.size.y / 2.0)
-	board.update_grid_geometry(reference_spacing)
-	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
+	var grid_size := spans * step + Vector2.ONE * 32.0
+	if level_index == 2:
+		var play_top := 166.0
+		board.size = Vector2(page.size.x, page.size.y - play_top)
+		board.position.x = 0.0
+		anchor_vertically(board, 0.0, play_top)
+		var grid_center := page.size * 0.5 + Vector2(0.0, center_offset) - board.position
+		board.update_grid_geometry(reference_spacing, Rect2(grid_center - grid_size * 0.5, grid_size))
+	else:
+		board.size = grid_size
+		board.position.x = (page.size.x - grid_size.x) / 2.0
+		anchor_vertically(board, 0.5, center_offset - grid_size.y / 2.0)
+		board.update_grid_geometry(reference_spacing)
+	atmosphere.set_shader_parameter("board_half_size", grid_size / 2.0)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)

@@ -98,10 +98,12 @@ func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
 	update_grid_geometry()
 	reset()
 
-func update_grid_geometry(arrow_spacing := 0.0) -> void:
-	cell_spacing = (size - Vector2.ONE * 32.0) / (Vector2(grid_dimensions) - Vector2.ONE)
+func update_grid_geometry(arrow_spacing := 0.0, grid_rect := Rect2()) -> void:
+	if not grid_rect.has_area():
+		grid_rect = Rect2(Vector2.ZERO, size)
+	cell_spacing = (grid_rect.size - Vector2.ONE * 32.0) / (Vector2(grid_dimensions) - Vector2.ONE)
 	spacing = minf(cell_spacing.x, cell_spacing.y)
-	origin = Vector2.ONE * 16.0
+	origin = grid_rect.position + Vector2.ONE * 16.0
 	var style_spacing := arrow_spacing if arrow_spacing > 0.0 else spacing
 	var stroke := clampf(style_spacing * 0.15, 1.6, 5.0)
 	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, style_spacing * 0.05)
@@ -399,9 +401,10 @@ func drag_pointer(id: int, position: Vector2, relative: Vector2) -> void:
 		else:
 			return
 		pinch_and_pan(previous, position, pointers[other_id]["position"])
-	elif zoom > 1.0 and (pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0):
+	elif pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0:
 		pointers[id]["dragging"] = true
-		set_pan(pan + relative)
+		if zoom > 1.0:
+			set_pan(pan + relative)
 
 func pinch_and_pan(previous: Vector2, position: Vector2, other: Vector2) -> void:
 	var previous_midpoint := (previous + other) * 0.5
