@@ -122,7 +122,7 @@ func layout_board() -> void:
 		var tutorial_bottom := page.size.y - 220.0
 		max_height = minf(max_height, tutorial_bottom - tutorial_top)
 		center_offset = (tutorial_top + tutorial_bottom - page.size.y) * 0.5
-	if level_index == 0:
+	if level_index < 3:
 		max_width = minf(max_width, page.size.x * 0.23 + 32.0)
 		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
