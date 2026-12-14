@@ -890,7 +890,7 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	anchor_vertically(result, 0.5, -77.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
-	if won and not first_light_completed and level_index + 1 < levels.size():
+	if won and level_index + 1 < levels.size():
 		next_label = "Continue to Level 2" if tutorial_completed else "Level %d  →" % (level_index + 2)
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
