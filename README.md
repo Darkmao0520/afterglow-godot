@@ -14,7 +14,13 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 ## Campaign
 
-Level 1 is the current campaign. It starts with 10 arrows and three hearts. Restarting restores all three hearts.
+The campaign has ten 5 × 5 puzzles. Level 1 is a fixed, untimed tutorial with three clear exits. Later levels introduce blocking dependencies, L-shaped arrows, and Z-shaped arrows. Restarting restores all three hearts.
+
+The grid button beside the theme control shows or hides the dashed cell boundaries. Grid visibility defaults to on and is saved with your settings. Replay the tutorial from **Levels → 1**. Leaving via Back discards the current attempt, and clearing the tutorial unlocks Level 2.
+
+Keep the First Light stage at Levels 1–10 until manual Android testing and approval. For future stages, use `scripts/puzzles/arrow_patterns.gd` to build and validate orthogonal paths, then verify full solutions with the board's collision rules before adding level records. Preserve the numbering of shipped levels because completion is stored by level number.
+
+Run the pattern tests with `godot --headless --path . --script res://tests/arrow_patterns_test.gd`.
 
 ## Logos
 
@@ -25,6 +31,8 @@ The home screen uses `assets/images/logo/main_logo.png`. Godot uses the 256 × 2
 Use the sun/moon button in a puzzle to switch backgrounds without restarting. Settings also lets you choose the theme-based or universal palette and turn off the arrow glow and blocked-arrow movement.
 
 Edit the palette arrays, outline colors and width, glow opacity, and interaction timing constants in `scripts/managers/arrow_theme_manager.gd`. When editing the theme palettes, keep corresponding color identities at the same index in both arrays.
+
+Level 1 has white arrowheads. Levels 2–10 use saved cosmetic palette indices for a subset of arrows. Adjust `COLORED_FRACTION` and `ACCENT_BLEND` in the arrow theme manager to tune the share of colored arrows and the transition into their accent color.
 
 ## Source
 

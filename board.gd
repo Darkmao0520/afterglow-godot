@@ -2,12 +2,14 @@ extends Control
 
 signal path_selected(index: int)
 
+const ArrowVisual = preload("res://arrow_visual.gd")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const SLITHER_SPEED = 960.0
 const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
 	Color("#dba3cd"), Color("#c0c784")]
 
 var paths: Array = []
+var palette_indices := PackedInt32Array()
 var arrow_theme := ArrowTheme.new()
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
@@ -16,6 +18,11 @@ var line_for_arrow: Dictionary = {}
 var spacing: float
 var cell_spacing: Vector2
 var origin: Vector2
+var grid_dashes := PackedVector2Array()
+var show_grid_lines := true:
+	set(enabled):
+		show_grid_lines = enabled
+		queue_redraw()
 var magnify_enabled := false
 var zoom := 1.0
 var pan := Vector2.ZERO
@@ -26,6 +33,12 @@ var highlighted := -1
 var hint_progress := 0.0
 var hint_tween: Tween
 var animations: Dictionary = {}
+var arrow_layer := Node2D.new()
+var arrow_visuals: Array[ArrowVisual] = []
+
+func _ready() -> void:
+	add_child(arrow_layer)
+
 func set_arrow_theme(value: ArrowTheme) -> void:
 	if arrow_theme.changed.is_connected(queue_redraw):
 		arrow_theme.changed.disconnect(queue_redraw)
@@ -33,7 +46,11 @@ func set_arrow_theme(value: ArrowTheme) -> void:
 	arrow_theme.changed.connect(queue_redraw)
 	queue_redraw()
 
-func configure(level: Dictionary) -> void:
+func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
+	for visual in arrow_visuals:
+		visual.hide()
+		visual.queue_free()
+	arrow_visuals.clear()
 	paths.clear()
 	crystal_for_arrow.clear()
 	line_for_arrow.clear()
@@ -54,6 +71,14 @@ func configure(level: Dictionary) -> void:
 		for point in route:
 			path.append(Vector2i(int(point[0]), int(point[1])))
 		paths.append(path)
+		var visual := ArrowVisual.new()
+		arrow_layer.add_child(visual)
+		arrow_visuals.append(visual)
+	if assignments.size() == paths.size():
+		palette_indices = assignments
+	else:
+		palette_indices.resize(paths.size())
+		palette_indices.fill(-1)
 	update_grid_geometry()
 	reset()
 
@@ -61,7 +86,51 @@ func update_grid_geometry() -> void:
 	cell_spacing = (size - Vector2.ONE * 32.0) / (Vector2(grid_dimensions) - Vector2.ONE)
 	spacing = minf(cell_spacing.x, cell_spacing.y)
 	origin = Vector2.ONE * 16.0
+	update_grid_dashes()
+	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
+	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
+	var head_radius := minf(8.0, spacing * 0.29)
+	for index in range(arrow_visuals.size()):
+		var points := PackedVector2Array()
+		for cell in paths[index]:
+			points.append(_point(cell))
+		var crystal := crystal_for_arrow.has(index)
+		var marker_radius := 0.0
+		var marker_color := Color("#a4a3d4")
+		if crystal:
+			marker_radius = minf(6.0, spacing * 0.34)
+		elif line_for_arrow.has(index):
+			marker_radius = maxf(1.8, spacing * 0.26)
+			marker_color = line_for_arrow[index]["color"]
+		arrow_visuals[index].set_geometry(points, stroke, border_width, head_radius,
+			marker_radius, marker_color, crystal)
 	set_pan(pan)
+
+func update_grid_dashes() -> void:
+	grid_dashes.clear()
+	if spacing <= 0.0:
+		return
+	# Paths use cell centers. Boundaries are half a cell away from those centers.
+	var first := origin - cell_spacing * 0.5
+	var last := first + Vector2(grid_dimensions) * cell_spacing
+	var draw_start := first.max(Vector2.ZERO)
+	var draw_end := last.min(size)
+	for column in range(grid_dimensions.x + 1):
+		var x := first.x + cell_spacing.x * column
+		if x >= 0.5 and x <= size.x - 0.5:
+			append_grid_dashes(Vector2(x, draw_start.y), Vector2(x, draw_end.y), Vector2.DOWN)
+	for row in range(grid_dimensions.y + 1):
+		var y := first.y + cell_spacing.y * row
+		if y >= 0.5 and y <= size.y - 0.5:
+			append_grid_dashes(Vector2(draw_start.x, y), Vector2(draw_end.x, y), Vector2.RIGHT)
+
+func append_grid_dashes(start: Vector2, end: Vector2, direction: Vector2) -> void:
+	var length := (end - start).dot(direction)
+	var dash := minf(5.0, spacing * 0.4)
+	for offset in range(ceili(length / (dash * 1.8))):
+		var distance := offset * dash * 1.8
+		grid_dashes.append(start + direction * distance)
+		grid_dashes.append(start + direction * minf(distance + dash, length))
 
 func reset() -> void:
 	for state in animations.values():
@@ -75,6 +144,8 @@ func reset() -> void:
 		for cell in line["cells"]:
 			obstacles[cell] = true
 	active.assign(range(paths.size()))
+	for visual in arrow_visuals:
+		visual.show()
 	clear_hint()
 	queue_redraw()
 
@@ -135,12 +206,9 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	if is_blocked:
 		tween.tween_method(_update_motion.bind(index), 0.0, 1.0, ArrowTheme.BLOCKED_DURATION)
 	else:
-		var path: Array = paths[index]
-		var length := 0.0
-		for i in range(1, path.size()):
-			length += _point(path[i - 1]).distance_to(_point(path[i]))
+		var length := arrow_visuals[index].path_length
 		var heading := exit_heading(index)
-		var exit_distance := distance_to_edge(_point(path[-1]), heading)
+		var exit_distance := distance_to_edge(arrow_visuals[index].resting_points[-1], heading)
 		var travel := length + exit_distance + 4.0
 		animations[index]["travel"] = travel
 		tween.tween_method(_update_motion.bind(index), 0.0, travel, travel / SLITHER_SPEED)
@@ -152,6 +220,8 @@ func animate_path(index: int, is_blocked: bool) -> void:
 
 func remove_arrow(index: int) -> void:
 	active.erase(index)
+	arrow_visuals[index].clear_escape_trail()
+	arrow_visuals[index].hide()
 	clear_linked_obstacles(index, obstacles)
 
 func clear_linked_obstacles(index: int, cells: Dictionary) -> void:
@@ -177,7 +247,7 @@ func distance_to_edge(point: Vector2, heading: Vector2) -> float:
 
 func _update_motion(value: float, index: int) -> void:
 	animations[index]["motion"] = value
-	queue_redraw()
+	_draw_path(index)
 
 func toggle_zoom() -> void:
 	magnify_enabled = not magnify_enabled
@@ -332,7 +402,12 @@ func _point(cell: Vector2i) -> Vector2:
 	return origin + Vector2(cell) * cell_spacing
 
 func _draw() -> void:
-	draw_set_transform(size / 2.0 * (1.0 - zoom) + pan, 0.0, Vector2.ONE * zoom)
+	var offset := size / 2.0 * (1.0 - zoom) + pan
+	arrow_layer.position = offset
+	arrow_layer.scale = Vector2.ONE * zoom
+	draw_set_transform(offset, 0.0, Vector2.ONE * zoom)
+	if show_grid_lines and not grid_dashes.is_empty():
+		draw_multiline(grid_dashes, arrow_theme.grid_color(), 1.0 / zoom)
 	for cell: Vector2i in crystal_for_arrow.values():
 		if not obstacles.has(cell):
 			continue
@@ -356,76 +431,58 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_path(index: int) -> void:
-	var color := arrow_theme.arrow_color(index)
-	var outline := arrow_theme.outline_color()
+	var visual := arrow_visuals[index]
 	var heading := exit_heading(index)
-	if index == highlighted:
-		var pulse := sin(hint_progress * PI)
-		var hint_color := Color("#A15C00") if arrow_theme.light_background else Color("#FFD166")
-		color = color.lerp(hint_color, 0.8 * pulse)
-	for pointer in pointers.values():
-		if pointer.arrow == index and not pointer.dragging:
-			color = color.lightened(0.14)
-			break
-	var state: Dictionary = animations.get(index, {})
-	var motion: float = state.get("motion", 0.0)
-	var blocked: bool = state.get("blocked", false)
-	var offset := Vector2.ZERO
+	var travel := 0.0
 	var opacity := 1.0
-	if blocked:
-		var flash := sin(motion * PI)
-		var blocked_color := Color("#B91C1C") if arrow_theme.light_background else Color("#FF8A80")
-		color = color.lerp(blocked_color, flash)
-		if arrow_theme.visual_effects:
-			offset = heading * flash * minf(6.0, spacing * 0.12)
-	elif motion > 0.0:
-		opacity = 1.0 - smoothstep(ArrowTheme.ESCAPE_FADE_START, 1.0, motion / float(state["travel"]))
-	var points := PackedVector2Array()
-	for cell in paths[index]:
-		points.append(_point(cell) + offset)
-	if not blocked and motion > 0.0:
-		points = _slither_points(points, heading, motion)
-	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
-	var outline_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
-	var outer_stroke := stroke + outline_width * 2.0
-	var head_size := minf(8.0, spacing * 0.29)
-	if not arrow_theme.light_background and arrow_theme.visual_effects:
-		draw_polyline(points, Color(color, opacity * ArrowTheme.GLOW_OPACITY),
-			outer_stroke + minf(3.0, spacing * 0.10), true)
-	draw_polyline(points, Color(outline, opacity), outer_stroke, true)
-	for point in points:
-		draw_circle(point, outer_stroke * 0.5, Color(outline, opacity), true, -1.0, true)
-	draw_polyline(points, Color(color, opacity), stroke, true)
-	for point in points:
-		draw_circle(point, stroke * 0.5, Color(color, opacity), true, -1.0, true)
-	var head := points[-1]
-	draw_arrowhead(head, heading, head_size + outline_width, Color(outline, opacity))
-	draw_arrowhead(head, heading, head_size, Color(color, opacity))
-	if crystal_for_arrow.has(index):
-		var tail := points[0]
-		var radius := minf(6.0, spacing * 0.34)
-		draw_colored_polygon(PackedVector2Array([tail + Vector2(0, -radius),
-			tail + Vector2(radius, 0), tail + Vector2(0, radius), tail + Vector2(-radius, 0)]),
-			Color(Color("#a4a3d4"), opacity))
-	if line_for_arrow.has(index):
-		draw_circle(points[0], maxf(1.8, spacing * 0.26), Color(line_for_arrow[index]["color"], opacity), true, -1.0, true)
+	var offset := Vector2.ZERO
+	var color_override := Color.TRANSPARENT
+	var selected := false
+	if index == highlighted:
+		var pulse := sin(hint_progress * PI) * 0.8
+		var hint_color := Color("#A15C00") if arrow_theme.light_background else Color("#FFD166")
+		color_override = Color(hint_color, pulse)
+	for id in pointers:
+		var pointer: Dictionary = pointers[id]
+		if pointer.arrow == index and not pointer.dragging:
+			selected = true
+			break
+	if animations.has(index):
+		var state: Dictionary = animations[index]
+		var motion: float = state["motion"]
+		if state["blocked"]:
+			var flash := sin(motion * PI) * 0.85
+			var blocked_color := Color("#B91C1C") if arrow_theme.light_background else Color("#FF8A80")
+			color_override = Color(blocked_color, flash)
+			if arrow_theme.visual_effects:
+				offset = heading * sin(motion * TAU) * flash * minf(5.0, spacing * 0.10)
+		else:
+			travel = motion
+			opacity = 1.0 - smoothstep(ArrowTheme.ESCAPE_FADE_START, 1.0, motion / float(state["travel"]))
 
-func draw_arrowhead(head: Vector2, heading: Vector2, radius: float, color: Color) -> void:
-	var wing := heading.orthogonal() * radius
-	var base := head - heading * radius * 0.75
-	draw_colored_polygon(PackedVector2Array([head + heading * radius, base + wing, base - wing]), color)
-
-func _slither_points(path: PackedVector2Array, heading: Vector2, travel: float) -> PackedVector2Array:
-	# Advance the tail by the same distance as the head, retaining the bends between them.
-	var remaining := travel
-	var head := path[-1] + heading * travel
-	for i in range(1, path.size()):
-		var segment_length := path[i - 1].distance_to(path[i])
-		if remaining < segment_length:
-			var tail := path[i - 1].move_toward(path[i], remaining)
-			var points := PackedVector2Array([tail])
-			points.append_array(path.slice(i))
-			points.append(head)
-			return points
-		remaining -= segment_length
-	return PackedVector2Array([path[-1] + heading * remaining, head])
+	visual.position = offset
+	visual.modulate.a = opacity
+	visual.set_motion(heading, travel)
+	var trail_gradient := arrow_theme.escape_trail_gradient() if arrow_theme.visual_effects else null
+	visual.update_escape_trail(heading, travel, minf(24.0, spacing * 0.65), trail_gradient)
+	var palette_index := palette_indices[index]
+	var texture := arrow_theme.gradient_texture(palette_index)
+	if visual.body.texture != texture:
+		visual.body.texture = texture
+	visual.body.self_modulate = Color(1.10, 1.10, 1.10) if selected else Color.WHITE
+	var outline_color := arrow_theme.outline_color()
+	if visual.outline.default_color != outline_color:
+		visual.outline.default_color = outline_color
+		visual.head_outline.color = outline_color
+	var head_color := visual.head_color if palette_index < 0 else arrow_theme.accent_color(palette_index)
+	if visual.head_fill.color != head_color:
+		visual.head_fill.color = head_color
+	var has_feedback := color_override.a > 0.0 and color_override.a < 1.0
+	visual.accent.visible = selected or has_feedback or arrow_theme.light_background or arrow_theme.visual_effects
+	var accent_color := ArrowTheme.LIGHT_HIGHLIGHT if arrow_theme.light_background else ArrowTheme.DARK_GLOW
+	if has_feedback:
+		accent_color = color_override
+	elif selected:
+		accent_color = Color(ArrowTheme.LIGHT_SELECTED, 0.85) if arrow_theme.light_background else Color("#DBEAFE", 0.45)
+	if visual.accent.default_color != accent_color:
+		visual.accent.default_color = accent_color

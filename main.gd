@@ -17,6 +17,11 @@ const MUTED = Color("#70556a")
 const LILAC = Color("#eadcf8")
 const MINT = Color("#88f1cb")
 
+const TITLE_FILL = Color("#aee8ee")
+const PANEL_FILL = Color("#fffbf3")
+const DISABLED_FILL = Color("#e6dfe9")
+const UNAVAILABLE_FILL = Color("#eee7ef")
+
 var interface_font := FontVariation.new()
 var music_player := AudioStreamPlayer.new()
 var sound_player := AudioStreamPlayer.new()
@@ -109,13 +114,81 @@ func is_level_locked(index: int) -> bool:
 	return index < 0 or index >= levels.size() or (
 		index > 0 and not is_cleared(index - 1))
 
+func surface_color(base: Color) -> Color:
+	if base == CORAL.lightened(0.12) or base == CORAL.lightened(0.10):
+		return Color("#BD4740")
+	if arrow_theme.light_background:
+		return base
+	match base:
+		CREAM, PANEL_FILL:
+			return Color("#252558")
+		LILAC:
+			return Color("#30306A")
+		TITLE_FILL:
+			return Color("#3A3A79")
+		PEACH:
+			return Color("#343064")
+		MINT:
+			return Color("#24574E")
+		DISABLED_FILL, UNAVAILABLE_FILL:
+			return Color("#292954")
+		BORDER:
+			return Color("#8484AC")
+	if base == LILAC.lightened(0.12) or base == LILAC.lightened(0.10):
+		return Color("#3D3D7B")
+	if base == LILAC.darkened(0.1):
+		return Color("#29295F")
+	if base == MINT.lightened(0.10):
+		return Color("#2C665D")
+	if base == MINT.darkened(0.10):
+		return Color("#204A44")
+	return base
+
+func text_color(base: Color) -> Color:
+	match base:
+		PLUM, CREAM:
+			return arrow_theme.primary_text()
+		MUTED:
+			return arrow_theme.secondary_text()
+		CORAL:
+			return CORAL if arrow_theme.light_background else Color("#FFABA6")
+	return base
+
 func box(fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = fill
+	style.set_meta("base_fill", fill)
+	style.set_meta("base_border", border)
+	style.bg_color = surface_color(fill)
+	style.border_color = surface_color(border) if border != PLUM else arrow_theme.primary_text()
 	style.set_corner_radius_all(radius)
 	style.set_border_width_all(1)
-	style.border_color = border
 	return style
+
+func set_ink(control: Control, property: StringName, base: Color) -> void:
+	var colors: Dictionary = control.get_meta("text_colors", {})
+	colors[property] = base
+	control.set_meta("text_colors", colors)
+	control.add_theme_color_override(property, text_color(base) if property != &"font_outline_color" else background.color)
+
+func refresh_page_theme(view: Control) -> void:
+	if not is_instance_valid(view):
+		return
+	for control in view.get_children():
+		if not control is Control or control == board:
+			continue
+		var colors: Dictionary = control.get_meta("text_colors", {})
+		for property in colors:
+			set_ink(control, property, colors[property])
+		if control is Button or control is Panel:
+			for property in [&"panel", &"normal", &"hover", &"pressed", &"focus", &"disabled", &"hover_pressed"]:
+				if not control.has_theme_stylebox_override(property):
+					continue
+				var style := control.get_theme_stylebox(property) as StyleBoxFlat
+				if style and style.has_meta("base_fill"):
+					style.bg_color = surface_color(style.get_meta("base_fill"))
+					var border: Color = style.get_meta("base_border")
+					style.border_color = arrow_theme.primary_text() if border == PLUM else surface_color(border)
+		control.queue_redraw()
 
 func place(control: Control, rect: Rect2) -> void:
 	page.add_child(control)
@@ -132,7 +205,7 @@ func panel(rect: Rect2, fill: Color, radius: int, border: Color = Color.TRANSPAR
 func caption(value: String, rect: Rect2, font_size: int, color: Color, centered := false) -> Label:
 	var label := Label.new()
 	label.text = value
-	label.add_theme_color_override("font_color", color)
+	set_ink(label, &"font_color", color)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if centered:
@@ -150,7 +223,7 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false, cu
 		ink = custom_ink
 	button.add_theme_font_size_override("font_size", 19)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-		button.add_theme_color_override(state, ink)
+		set_ink(button, state, ink)
 	button.add_theme_stylebox_override("normal", box(fill, 15, BORDER if custom_fill.a == 0.0 else Color.TRANSPARENT))
 	button.add_theme_stylebox_override("hover", box(fill.lightened(0.12), 15, BORDER))
 	button.add_theme_stylebox_override("pressed", box(fill.darkened(0.1), 15, BORDER))
@@ -240,13 +313,13 @@ func show_levels(page_index := -1) -> void:
 	var back := action("←", Rect2(26, 24, 62.1, 59.8), show_home)
 	back.tooltip_text = "Home"
 	back.add_theme_font_size_override("font_size", 30)
-	panel(Rect2(158, 31, 164, 46), Color("#aee8ee"), 23)
+	panel(Rect2(158, 31, 164, 46), TITLE_FILL, 23)
 	caption("Levels", Rect2(158, 31, 164, 46), 24, PLUM, true)
 
 	var column_count := 3
 	var tile_size := Vector2(116, 109)
 	var gap := 14.0
-	var container := panel(Rect2(30, 106, 420, 604), Color("#fffbf3"), 26, BORDER)
+	var container := panel(Rect2(30, 106, 420, 604), PANEL_FILL, 26, BORDER)
 	for index in range(first, last):
 		var locked := is_level_locked(index)
 		var complete := not locked and is_cleared(index)
@@ -263,13 +336,13 @@ func show_levels(page_index := -1) -> void:
 			int(level["width"]), int(level["height"]),
 			"Completed" if complete else "Locked" if locked else "Play"]
 		tile.add_theme_font_size_override("font_size", 30)
-		tile.add_theme_color_override("font_disabled_color", MUTED)
+		set_ink(tile, &"font_disabled_color", MUTED)
 		for state in ["normal", "hover", "pressed", "disabled"]:
 			var state_fill := fill
 			match state:
 				"hover": state_fill = fill.lightened(0.10)
 				"pressed": state_fill = fill.darkened(0.10)
-				"disabled": state_fill = Color("#e6dfe9")
+				"disabled": state_fill = DISABLED_FILL
 			var style := box(state_fill, 19, BORDER if locked else fill.darkened(0.12))
 			style.content_margin_bottom = 34.0
 			style.shadow_color = Color("#43284f26")
@@ -303,17 +376,17 @@ func draw_level_status(tile: Button, complete: bool, locked: bool, ink: Color) -
 	var center := Vector2(tile.size.x / 2.0, tile.size.y - 30.0)
 	if complete:
 		tile.draw_polyline(PackedVector2Array([center + Vector2(-9, 0),
-			center + Vector2(-3, 6), center + Vector2(10, -7)]), PLUM, 3.5, true)
+			center + Vector2(-3, 6), center + Vector2(10, -7)]), text_color(PLUM), 3.5, true)
 	elif locked:
-		tile.draw_arc(center + Vector2(0, -3), 5.0, PI, TAU, 16, MUTED, 2.5, true)
-		tile.draw_rect(Rect2(center + Vector2(-7, -3), Vector2(14, 11)), MUTED)
-		tile.draw_circle(center + Vector2(0, 2), 1.5, Color("#e6dfe9"), true, -1.0, true)
+		tile.draw_arc(center + Vector2(0, -3), 5.0, PI, TAU, 16, text_color(MUTED), 2.5, true)
+		tile.draw_rect(Rect2(center + Vector2(-7, -3), Vector2(14, 11)), text_color(MUTED))
+		tile.draw_circle(center + Vector2(0, 2), 1.5, surface_color(DISABLED_FILL), true, -1.0, true)
 	else:
 		tile.draw_colored_polygon(PackedVector2Array([center + Vector2(-5, -8),
-			center + Vector2(8, 0), center + Vector2(-5, 8)]), ink)
+			center + Vector2(8, 0), center + Vector2(-5, 8)]), text_color(ink))
 
 func show_navigation(current_tab: String) -> void:
-	var tray := panel(Rect2(24, 0, 432, 80), Color("#fffbf3"), 27, BORDER)
+	var tray := panel(Rect2(24, 0, 432, 80), PANEL_FILL, 27, BORDER)
 	anchor_vertically(tray, 1.0, -100.0)
 
 	var tabs := ["Home", "Levels", "Settings"]
@@ -322,7 +395,7 @@ func show_navigation(current_tab: String) -> void:
 	for index in range(tabs.size()):
 		var label: String = tabs[index]
 		var selected := label == current_tab
-		var fill := Color("#aee8ee") if selected else Color.TRANSPARENT
+		var fill := TITLE_FILL if selected else Color.TRANSPARENT
 		var navigate := Callable() if selected else swipe_to_tab.bind(destinations[index], signi(index - current_index))
 		var tab := action(label, Rect2(32 + index * 140, 0, 136, 68), navigate)
 		tab.tooltip_text = label + " · Current screen" if selected else label
@@ -349,19 +422,19 @@ func draw_navigation_icon(tab: Button, label: String) -> void:
 		"Home":
 			var roof := PackedVector2Array([center + Vector2(-14, 1),
 				center + Vector2(0, -12), center + Vector2(14, 1)])
-			tab.draw_colored_polygon(roof, PLUM)
-			tab.draw_rect(Rect2(center + Vector2(-9, 0), Vector2(7, 10)), PLUM)
-			tab.draw_rect(Rect2(center + Vector2(2, 0), Vector2(7, 10)), PLUM)
-			tab.draw_rect(Rect2(center + Vector2(-9, -1), Vector2(18, 5)), PLUM)
+			tab.draw_colored_polygon(roof, text_color(PLUM))
+			tab.draw_rect(Rect2(center + Vector2(-9, 0), Vector2(7, 10)), text_color(PLUM))
+			tab.draw_rect(Rect2(center + Vector2(2, 0), Vector2(7, 10)), text_color(PLUM))
+			tab.draw_rect(Rect2(center + Vector2(-9, -1), Vector2(18, 5)), text_color(PLUM))
 		"Levels":
 			for y in [-10, 2]:
 				for x in [-10, 2]:
-					tab.draw_rect(Rect2(center + Vector2(x, y), Vector2(8, 8)), PLUM)
+					tab.draw_rect(Rect2(center + Vector2(x, y), Vector2(8, 8)), text_color(PLUM))
 		"Settings":
 			for tooth in range(8):
 				var direction := Vector2.from_angle(TAU * tooth / 8.0)
-				tab.draw_line(center + direction * 8.0, center + direction * 13.0, PLUM, 4.0, true)
-			tab.draw_arc(center, 8.0, 0.0, TAU, 36, PLUM, 5.0, true)
+				tab.draw_line(center + direction * 8.0, center + direction * 13.0, text_color(PLUM), 4.0, true)
+			tab.draw_arc(center, 8.0, 0.0, TAU, 36, text_color(PLUM), 5.0, true)
 
 func open_level(index: int) -> void:
 	if is_level_locked(index):
@@ -372,18 +445,20 @@ func open_level(index: int) -> void:
 func update_background() -> void:
 	background.color = arrow_theme.background_color()
 	atmosphere.set_shader_parameter("background_color", Vector3(background.color.r, background.color.g, background.color.b))
+	refresh_page_theme(page)
+	refresh_page_theme(prepared_levels_page)
 
 func draw_background_icon(toggle: Button) -> void:
 	var center := Vector2(20 if toggle.size.x > 75.0 else toggle.size.x / 2.0, toggle.size.y / 2.0)
 	if arrow_theme.light_background:
-		toggle.draw_circle(center, 4.5, PLUM, true, -1.0, true)
+		toggle.draw_circle(center, 4.5, text_color(PLUM), true, -1.0, true)
 		for ray in range(8):
 			var direction := Vector2.from_angle(ray * TAU / 8.0)
-			toggle.draw_line(center + direction * 7.0, center + direction * 10.0, PLUM, 1.5, true)
+			toggle.draw_line(center + direction * 7.0, center + direction * 10.0, text_color(PLUM), 1.5, true)
 	else:
-		toggle.draw_arc(center, 8.0, 0.8, TAU - 0.8, 24, PLUM, 2.0, true)
+		toggle.draw_arc(center, 8.0, 0.8, TAU - 0.8, 24, text_color(PLUM), 2.0, true)
 		toggle.draw_arc(center + Vector2(9, 0), 6.7,
-			2.11, 4.17, 18, PLUM, 2.0, true)
+			2.11, 4.17, 18, text_color(PLUM), 2.0, true)
 
 func add_background_button(rect: Rect2, show_label := false) -> void:
 	var toggle := action("", rect, Callable())
@@ -407,10 +482,10 @@ func show_settings() -> void:
 	var back := action("←", Rect2(26, 24, 62.1, 59.8), show_home)
 	back.tooltip_text = "Home"
 	back.add_theme_font_size_override("font_size", 30)
-	panel(Rect2(146, 31, 188, 46), Color("#aee8ee"), 23)
+	panel(Rect2(146, 31, 188, 46), TITLE_FILL, 23)
 	caption("Settings", Rect2(146, 31, 188, 46), 24, PLUM, true)
 
-	var container := panel(Rect2(26, 103, 428, 606), Color("#fffbf3"), 26, BORDER)
+	var container := panel(Rect2(26, 103, 428, 606), PANEL_FILL, 26, BORDER)
 	panel(Rect2(44, 121, 392, 62), LILAC, 16)
 	caption("Background", Rect2(65, 121, 224, 62), 24, PLUM)
 	add_background_button(Rect2(313, 131, 105, 42), true)
@@ -453,8 +528,8 @@ func unavailable_setting(label: String, key: String, y: float, message: String) 
 	row.tooltip_text = message
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.add_theme_font_size_override("font_size", 22)
-	row.add_theme_color_override("font_disabled_color", MUTED)
-	var style := box(Color("#eee7ef"), 16)
+	set_ink(row, &"font_disabled_color", MUTED)
+	var style := box(UNAVAILABLE_FILL, 16)
 	style.content_margin_left = 68.0
 	row.add_theme_stylebox_override("disabled", style)
 	row.draw.connect(draw_setting_icon.bind(row, key))
@@ -484,31 +559,31 @@ func draw_setting_icon(row: Control, key: String) -> void:
 	var center := Vector2(31, row.size.y / 2.0)
 	match key:
 		"music":
-			row.draw_circle(center + Vector2(-5, 7), 4.5, PLUM, true, -1.0, true)
+			row.draw_circle(center + Vector2(-5, 7), 4.5, text_color(PLUM), true, -1.0, true)
 			row.draw_polyline(PackedVector2Array([center + Vector2(-1, 6),
-				center + Vector2(-1, -10), center + Vector2(9, -7)]), PLUM, 3.0, true)
+				center + Vector2(-1, -10), center + Vector2(9, -7)]), text_color(PLUM), 3.0, true)
 		"sound":
 			row.draw_colored_polygon(PackedVector2Array([center + Vector2(-11, -4),
 				center + Vector2(-6, -4), center + Vector2(0, -9), center + Vector2(0, 9),
-				center + Vector2(-6, 4), center + Vector2(-11, 4)]), PLUM)
-			row.draw_arc(center, 7.0, -0.85, 0.85, 12, PLUM, 2.0, true)
-			row.draw_arc(center, 11.0, -0.9, 0.9, 12, PLUM, 2.0, true)
+				center + Vector2(-6, 4), center + Vector2(-11, 4)]), text_color(PLUM))
+			row.draw_arc(center, 7.0, -0.85, 0.85, 12, text_color(PLUM), 2.0, true)
+			row.draw_arc(center, 11.0, -0.9, 0.9, 12, text_color(PLUM), 2.0, true)
 		"vibration":
-			row.draw_rect(Rect2(center - Vector2(6, 10), Vector2(12, 20)), PLUM, false, 2.0)
-			row.draw_line(center + Vector2(-11, -4), center + Vector2(-11, 4), PLUM, 2.5, true)
-			row.draw_line(center + Vector2(11, -4), center + Vector2(11, 4), PLUM, 2.5, true)
+			row.draw_rect(Rect2(center - Vector2(6, 10), Vector2(12, 20)), text_color(PLUM), false, 2.0)
+			row.draw_line(center + Vector2(-11, -4), center + Vector2(-11, 4), text_color(PLUM), 2.5, true)
+			row.draw_line(center + Vector2(11, -4), center + Vector2(11, 4), text_color(PLUM), 2.5, true)
 		"language":
-			row.draw_arc(center, 10.0, 0.0, TAU, 32, PLUM, 2.0, true)
-			row.draw_line(center - Vector2(10, 0), center + Vector2(10, 0), PLUM, 2.0, true)
-			row.draw_line(center - Vector2(0, 10), center + Vector2(0, 10), PLUM, 2.0, true)
+			row.draw_arc(center, 10.0, 0.0, TAU, 32, text_color(PLUM), 2.0, true)
+			row.draw_line(center - Vector2(10, 0), center + Vector2(10, 0), text_color(PLUM), 2.0, true)
+			row.draw_line(center - Vector2(0, 10), center + Vector2(0, 10), text_color(PLUM), 2.0, true)
 
 		"restore":
-			row.draw_arc(center, 10.0, -2.5, 1.7, 24, MUTED, 2.7, true)
+			row.draw_arc(center, 10.0, -2.5, 1.7, 24, text_color(MUTED), 2.7, true)
 			row.draw_colored_polygon(PackedVector2Array([center + Vector2(-10, -6),
-				center + Vector2(-11, 1), center + Vector2(-4, -3)]), MUTED)
+				center + Vector2(-11, 1), center + Vector2(-4, -3)]), text_color(MUTED))
 		"ads":
-			row.draw_arc(center, 10.0, 0.0, TAU, 32, MUTED, 2.7, true)
-			row.draw_line(center + Vector2(-7, 7), center + Vector2(7, -7), MUTED, 2.7, true)
+			row.draw_arc(center, 10.0, 0.0, TAU, 32, text_color(MUTED), 2.7, true)
+			row.draw_line(center + Vector2(-7, 7), center + Vector2(7, -7), text_color(MUTED), 2.7, true)
 
 func draw_setting_toggle(toggle: Button) -> void:
 	var enabled := toggle.button_pressed
@@ -518,6 +593,32 @@ func draw_setting_toggle(toggle: Button) -> void:
 	toggle.draw_circle(Vector2(knob_x, 21.0), 15.0, Color.WHITE, true, -1.0, true)
 	toggle.draw_string(interface_font, Vector2(17 if enabled else 50, 26),
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+
+func add_grid_button() -> void:
+	var toggle := action("", Rect2(274, 98, 52, 48), Callable())
+	toggle.toggle_mode = true
+	toggle.set_pressed_no_signal(board.show_grid_lines)
+	for state in ["pressed", "hover_pressed"]:
+		toggle.add_theme_stylebox_override(state, box(TITLE_FILL, 15, PLUM))
+	var refresh := func():
+		toggle.tooltip_text = "Hide grid lines" if toggle.button_pressed else "Show grid lines"
+		toggle.accessibility_name = toggle.tooltip_text
+		toggle.queue_redraw()
+	toggle.draw.connect(draw_grid_icon.bind(toggle))
+	toggle.toggled.connect(func(enabled: bool):
+		board.show_grid_lines = enabled
+		progress.set_value("settings", "show_grid_lines", enabled)
+		progress.save("user://progress.cfg")
+		refresh.call()
+	)
+	refresh.call()
+
+func draw_grid_icon(toggle: Button) -> void:
+	var center := toggle.size * 0.5
+	var ink := arrow_theme.primary_text() if toggle.button_pressed else arrow_theme.secondary_text()
+	toggle.draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), ink, false, 1.5)
+	toggle.draw_line(center + Vector2(0, -9), center + Vector2(0, 9), ink, 1.5, true)
+	toggle.draw_line(center + Vector2(-9, 0), center + Vector2(9, 0), ink, 1.5, true)
 
 func sync_music() -> void:
 	if progress.get_value("settings", "music", true):
@@ -540,26 +641,30 @@ func start_level() -> void:
 	back.add_theme_font_size_override("font_size", 23)
 	panel(Rect2(165, 31, 150, 49), CREAM, 22)
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
-	action("↻", Rect2(398, 33, 50, 46), start_level).tooltip_text = "Restart puzzle"
+	action("↻", Rect2(398, 32, 50, 48), start_level).tooltip_text = "Restart puzzle"
 	panel(Rect2(32, 91, 416, 1), BORDER, 0)
 	panel(Rect2(32, 101, 130, 44), CREAM, 19)
 	hearts = caption("", Rect2(32, 101, 130, 44), 27, CORAL, true)
-	hint = action("✦", Rect2(398, 100, 50, 45), show_hint)
+	hint = action("✦", Rect2(398, 98, 50, 48), show_hint)
 	hint.tooltip_text = "Hint"
-	add_background_button(Rect2(336, 100, 50, 45))
+	add_background_button(Rect2(336, 98, 50, 48))
 
 	board = Board.new()
 	board.set_arrow_theme(arrow_theme)
+	board.show_grid_lines = progress.get_value("settings", "show_grid_lines", true)
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
 	page.move_child(board, 0)
-	board.configure(levels[level_index])
+	var level: Dictionary = levels[level_index]
+	var assignments := ArrowTheme.load_arrow_assignments(progress, level_index + 1, level.paths.size())
+	board.configure(level, assignments)
 	layout_board()
 	board.path_selected.connect(choose_path)
+	add_grid_button()
 	if not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
-		tip.add_theme_color_override("font_outline_color", PLUM)
+		set_ink(tip, &"font_outline_color", PLUM)
 		tip.add_theme_constant_override("outline_size", 4)
 		anchor_vertically(tip, 1.0, -60.0)
 
@@ -587,7 +692,7 @@ func _process(_delta: float) -> void:
 	var text := "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
 	if clock_label.text != text:
 		clock_label.text = text
-		clock_label.add_theme_color_override("font_color", CORAL if seconds <= 30 else PLUM)
+		set_ink(clock_label, &"font_color", CORAL if seconds <= 30 else PLUM)
 
 func update_hud() -> void:
 	hearts.text = "♥ ".repeat(life) + "♡ ".repeat(3 - life)
@@ -635,11 +740,17 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 		set_process(false)
 	hint.disabled = true
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
-	var result := caption("Light restored!" if won else loss_message, Rect2(52, 0, 376, 56), 32, PLUM, true)
+	var first_light_completed := won and level_index == 9
+	var message := "Light restored!" if won else loss_message
+	if first_light_completed:
+		message = "First Light Completed! Your next adventure awaits."
+	var result := caption(message, Rect2(52, 0, 376, 58), 24 if first_light_completed else 32, PLUM, true)
+	if first_light_completed:
+		result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
-	if won and level_index + 1 < levels.size():
+	if won and not first_light_completed and level_index + 1 < levels.size():
 		next_label = "Level %d  →" % (level_index + 2)
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
