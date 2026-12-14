@@ -5,6 +5,8 @@ signal path_selected(index: int)
 const ArrowVisual = preload("res://arrow_visual.gd")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const SLITHER_SPEED = 960.0
+const COMET_SLITHER_SPEED = 760.0
+const COMET_MIN_DURATION = 0.50
 const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
 	Color("#dba3cd"), Color("#c0c784")]
 
@@ -231,7 +233,10 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		var exit_distance := distance_to_edge(arrow_visuals[index].resting_points[-1], heading)
 		var travel := length + exit_distance + 4.0
 		animations[index]["travel"] = travel
-		tween.tween_method(_update_motion.bind(index), 0.0, travel, maxf(0.22, travel / SLITHER_SPEED))
+		var duration := maxf(0.22, travel / SLITHER_SPEED)
+		if arrow_theme.visual_effects:
+			duration = maxf(COMET_MIN_DURATION, travel / COMET_SLITHER_SPEED)
+		tween.tween_method(_update_motion.bind(index), 0.0, travel, duration)
 	await tween.finished
 	animations.erase(index)
 	if not is_blocked:
