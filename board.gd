@@ -9,6 +9,7 @@ const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
 	Color("#dba3cd"), Color("#c0c784")]
 
 var paths: Array = []
+var single_cell_directions: Dictionary = {}
 var palette_indices := PackedInt32Array()
 var arrow_theme := ArrowTheme.new()
 var allow_universal_palette := true
@@ -53,6 +54,11 @@ func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
 		visual.queue_free()
 	arrow_visuals.clear()
 	paths.clear()
+	single_cell_directions.clear()
+	for entry in level.get("single_cell_directions", []):
+		var heading := Vector2i(int(entry[1]), int(entry[2]))
+		if absi(heading.x) + absi(heading.y) == 1:
+			single_cell_directions[int(entry[0])] = heading
 	crystal_for_arrow.clear()
 	line_for_arrow.clear()
 	grid_dimensions = Vector2i(int(level["width"]), int(level["height"]))
@@ -95,6 +101,11 @@ func update_grid_geometry() -> void:
 		var points := PackedVector2Array()
 		for cell in paths[index]:
 			points.append(_point(cell))
+		if points.size() == 1:
+			var center := points[0]
+			var heading := Vector2(direction(index))
+			points[0] = center - heading * minf(12.0, spacing * 0.22)
+			points.append(center + heading * minf(5.0, spacing * 0.08))
 		var crystal := crystal_for_arrow.has(index)
 		var marker_radius := 0.0
 		var marker_color := Color("#a4a3d4")
@@ -111,19 +122,13 @@ func update_grid_dashes() -> void:
 	grid_dashes.clear()
 	if spacing <= 0.0:
 		return
-	# Paths use cell centers. Boundaries are half a cell away from those centers.
-	var first := origin - cell_spacing * 0.5
-	var last := first + Vector2(grid_dimensions) * cell_spacing
-	var draw_start := first.max(Vector2.ZERO)
-	var draw_end := last.min(size)
-	for column in range(grid_dimensions.x + 1):
-		var x := first.x + cell_spacing.x * column
-		if x >= 0.5 and x <= size.x - 0.5:
-			append_grid_dashes(Vector2(x, draw_start.y), Vector2(x, draw_end.y), Vector2.DOWN)
-	for row in range(grid_dimensions.y + 1):
-		var y := first.y + cell_spacing.y * row
-		if y >= 0.5 and y <= size.y - 0.5:
-			append_grid_dashes(Vector2(draw_start.x, y), Vector2(draw_end.x, y), Vector2.RIGHT)
+	# Escape rays run through cell centers in the arrowhead's direction.
+	for column in range(grid_dimensions.x):
+		var x := _point(Vector2i(column, 0)).x
+		append_grid_dashes(Vector2(x, 0.0), Vector2(x, size.y), Vector2.DOWN)
+	for row in range(grid_dimensions.y):
+		var y := _point(Vector2i(0, row)).y
+		append_grid_dashes(Vector2(0.0, y), Vector2(size.x, y), Vector2.RIGHT)
 
 func append_grid_dashes(start: Vector2, end: Vector2, direction: Vector2) -> void:
 	var length := (end - start).dot(direction)
@@ -152,6 +157,8 @@ func reset() -> void:
 
 func direction(index: int) -> Vector2i:
 	var path: Array = paths[index]
+	if path.size() == 1:
+		return single_cell_directions.get(index, Vector2i.ZERO)
 	return (path[-1] - path[-2]).sign()
 
 func occupied() -> Dictionary:
@@ -161,6 +168,9 @@ func occupied() -> Dictionary:
 			clear_linked_obstacles(index, cells)
 			continue
 		var path: Array = paths[index]
+		if path.size() == 1:
+			cells[path[0]] = index
+			continue
 		for segment in range(1, path.size()):
 			var cell: Vector2i = path[segment - 1]
 			var end: Vector2i = path[segment]
@@ -188,6 +198,8 @@ func find_hint() -> int:
 
 func has_clear_exit(index: int, cells: Dictionary) -> bool:
 	var step := direction(index)
+	if step == Vector2i.ZERO:
+		return false
 	var cell: Vector2i = paths[index][-1] + step
 	while Rect2i(Vector2i.ZERO, grid_dimensions).has_point(cell):
 		if cells.has(cell):
@@ -389,10 +401,10 @@ func arrow_at(location: Vector2) -> int:
 	for index in active:
 		if animations.has(index):
 			continue
-		var path: Array = paths[index]
-		for segment in range(1, path.size()):
-			var a := _point(path[segment - 1])
-			var b := _point(path[segment])
+		var points := arrow_visuals[index].resting_points
+		for segment in range(1, points.size()):
+			var a := points[segment - 1]
+			var b := points[segment]
 			var distance := Geometry2D.get_closest_point_to_segment(location, a, b).distance_to(location)
 			if distance < closest:
 				closest = distance
