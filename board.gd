@@ -48,11 +48,12 @@ func _ready() -> void:
 	hint_callout.draw.connect(draw_hint_callout)
 
 func set_arrow_theme(value: ArrowTheme) -> void:
-	if arrow_theme.changed.is_connected(queue_redraw):
-		arrow_theme.changed.disconnect(queue_redraw)
+	if arrow_theme.changed.is_connected(update_grid_geometry):
+		arrow_theme.changed.disconnect(update_grid_geometry)
 	arrow_theme = value
-	arrow_theme.changed.connect(queue_redraw)
-	queue_redraw()
+	arrow_theme.changed.connect(update_grid_geometry)
+	if not arrow_visuals.is_empty():
+		update_grid_geometry()
 
 func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
 	for visual in arrow_visuals:
@@ -102,7 +103,8 @@ func update_grid_geometry() -> void:
 	update_grid_dashes()
 	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
 	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
-	var head_radius := minf(8.0, spacing * 0.29)
+	# In Light Mode the tip uses the same spacing-based size as the shaft stroke.
+	var head_radius := stroke if arrow_theme.light_background else minf(8.0, spacing * 0.29)
 	for index in range(arrow_visuals.size()):
 		var points := PackedVector2Array()
 		for cell in paths[index]:
