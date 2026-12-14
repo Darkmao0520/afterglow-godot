@@ -98,13 +98,14 @@ func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
 	update_grid_geometry()
 	reset()
 
-func update_grid_geometry() -> void:
+func update_grid_geometry(arrow_spacing := 0.0) -> void:
 	cell_spacing = (size - Vector2.ONE * 32.0) / (Vector2(grid_dimensions) - Vector2.ONE)
 	spacing = minf(cell_spacing.x, cell_spacing.y)
 	origin = Vector2.ONE * 16.0
-	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
-	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
-	var head_radius := minf(8.0, spacing * 0.29)
+	var style_spacing := arrow_spacing if arrow_spacing > 0.0 else spacing
+	var stroke := clampf(style_spacing * 0.15, 1.6, 5.0)
+	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, style_spacing * 0.05)
+	var head_radius := minf(8.0, style_spacing * 0.29)
 	for index in range(arrow_visuals.size()):
 		var points := PackedVector2Array()
 		for cell in paths[index]:

@@ -117,20 +117,28 @@ func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
+	var reference_spacing := page.size.x * 0.23 / float(int(levels[0]["width"]) - 1)
 	if tutorial != null:
 		var tutorial_top := 150.0
 		var tutorial_bottom := page.size.y - 220.0
 		max_height = minf(max_height, tutorial_bottom - tutorial_top)
 		center_offset = (tutorial_top + tutorial_bottom - page.size.y) * 0.5
 	if level_index < 3:
-		max_width = minf(max_width, page.size.x * 0.23 + 32.0)
+		var board_fraction := 0.23
+		if level_index == 1:
+			# Match Level 1's cell spacing across Level 2's wider grid.
+			board_fraction *= float(board.grid_dimensions.x - 1) / float(int(levels[0]["width"]) - 1)
+		elif level_index == 2:
+			# Give the dense fish silhouette room at the shared arrow size.
+			board_fraction = 5.0 / 6.0
+		max_width = minf(max_width, page.size.x * board_fraction + 32.0)
 		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	board.size = spans * step + Vector2.ONE * 32.0
 	board.position.x = (page.size.x - board.size.x) / 2.0
 	anchor_vertically(board, 0.5, center_offset - board.size.y / 2.0)
-	board.update_grid_geometry()
+	board.update_grid_geometry(reference_spacing)
 	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
 
 func is_cleared(index: int) -> bool:
@@ -786,6 +794,7 @@ func start_level(guided := false) -> void:
 
 	board = Board.new()
 	board.set_arrow_theme(arrow_theme)
+	board.magnify_enabled = level_index >= 2
 	board.allow_universal_palette = level_index != 0
 	board.show_grid_lines = progress.get_value("settings", "show_grid_lines", true)
 	board.clip_contents = true
