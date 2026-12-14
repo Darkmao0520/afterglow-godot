@@ -5,8 +5,8 @@ config/name="Afterglow"
 config/icon="res://assets/images/logo/icon_256x256.png"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.0980392, 0.0980392, 0.439216, 1)
-config/version="1.0.33"
-run/main_scene="res://main.tscn"
+config/version="1.0.34"
+run/main_scene="res://loading.tscn"
 
 [display]
 window/size/viewport_width=480

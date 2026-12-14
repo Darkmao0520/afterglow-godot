@@ -26,6 +26,7 @@ var lighting: ColorRect
 var atmosphere := ShaderMaterial.new()
 var light_tween: Tween
 var page: Control
+var prepared_levels_page: Control
 var board: Control
 var hearts: Label
 var level_timer: Timer
@@ -72,6 +73,18 @@ func _ready() -> void:
 	while level_index + 1 < levels.size() and is_cleared(level_index):
 		level_index += 1
 	show_home()
+
+func prepare_navigation() -> void:
+	# Render the picker once and keep it ready for the first Levels tap.
+	show_levels()
+	await get_tree().process_frame
+	prepared_levels_page = page
+	prepared_levels_page.hide()
+	page = null
+	show_settings()
+	await get_tree().process_frame
+	show_home()
+	await get_tree().process_frame
 
 func update_atmosphere_size() -> void:
 	atmosphere.set_shader_parameter("viewport_size", lighting.size)
@@ -167,9 +180,7 @@ func new_page(full_height := false) -> void:
 	if light_tween and light_tween.is_running():
 		light_tween.kill()
 	lighting.hide()
-	if is_instance_valid(page):
-		remove_child(page)
-		page.queue_free()
+	discard_page()
 	page = Control.new()
 	add_child(page)
 	page.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -180,6 +191,11 @@ func new_page(full_height := false) -> void:
 	if full_height:
 		page.set_anchor_and_offset(SIDE_TOP, 0.0, 0.0)
 		page.set_anchor_and_offset(SIDE_BOTTOM, 1.0, 0.0)
+
+func discard_page() -> void:
+	if is_instance_valid(page):
+		remove_child(page)
+		page.queue_free()
 
 func show_home() -> void:
 	new_page(true)
@@ -209,6 +225,12 @@ func show_home() -> void:
 	show_navigation("Home")
 
 func show_levels(page_index := -1) -> void:
+	if page_index == -1 and is_instance_valid(prepared_levels_page):
+		discard_page()
+		page = prepared_levels_page
+		prepared_levels_page = null
+		page.show()
+		return
 	new_page(true)
 	if page_index < 0:
 		page_index = floori(float(level_index) / LEVELS_PER_PAGE)
@@ -505,6 +527,9 @@ func sync_music() -> void:
 		music_player.stop()
 
 func start_level() -> void:
+	if is_instance_valid(prepared_levels_page):
+		prepared_levels_page.queue_free()
+		prepared_levels_page = null
 	new_page(true)
 	atmosphere.set_shader_parameter("restored_light", 0.0)
 	lighting.show()
