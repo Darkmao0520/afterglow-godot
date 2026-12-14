@@ -2,16 +2,13 @@ extends Control
 
 signal path_selected(index: int)
 
-const INK = Color("#ffe5ac")
+const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const SLITHER_SPEED = 960.0
-const ACCENT_COLORS = [Color("#7bdcff"), Color("#ffaaee"), Color("#c8acff"), Color("#ffa980"),
-	Color("#91efae"), Color("#f5a0a0"), Color("#a6bbff")]
 const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
 	Color("#dba3cd"), Color("#c0c784")]
 
 var paths: Array = []
-var arrow_colors: Dictionary = {}
-var light_background := false
+var arrow_theme := ArrowTheme.new()
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
@@ -29,7 +26,12 @@ var highlighted := -1
 var hint_progress := 0.0
 var hint_tween: Tween
 var animations: Dictionary = {}
-var splashes: Array[Dictionary] = []
+func set_arrow_theme(value: ArrowTheme) -> void:
+	if arrow_theme.changed.is_connected(queue_redraw):
+		arrow_theme.changed.disconnect(queue_redraw)
+	arrow_theme = value
+	arrow_theme.changed.connect(queue_redraw)
+	queue_redraw()
 
 func configure(level: Dictionary) -> void:
 	paths.clear()
@@ -52,15 +54,6 @@ func configure(level: Dictionary) -> void:
 		for point in route:
 			path.append(Vector2i(int(point[0]), int(point[1])))
 		paths.append(path)
-	arrow_colors.clear()
-	var accent_count := mini(int(level.get("random_color_arrows", 0)), paths.size())
-	if accent_count > 0:
-		var indices: Array = range(paths.size())
-		indices.shuffle()
-		var palette := ACCENT_COLORS.duplicate()
-		palette.shuffle()
-		for i in range(mini(accent_count, palette.size())):
-			arrow_colors[indices[i]] = palette[i]
 	update_grid_geometry()
 	reset()
 
@@ -74,10 +67,6 @@ func reset() -> void:
 	for state in animations.values():
 		state["tween"].kill()
 	animations.clear()
-	for splash in splashes:
-		splash["tween"].kill()
-		splash.erase("tween")
-	splashes.clear()
 	pointers.clear()
 	obstacles.clear()
 	for cell in crystal_for_arrow.values():
@@ -144,7 +133,7 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	var tween := create_tween()
 	animations[index] = {"motion": 0.0, "blocked": is_blocked, "tween": tween}
 	if is_blocked:
-		tween.tween_method(_update_motion.bind(index), 0.0, 1.0, 0.28)
+		tween.tween_method(_update_motion.bind(index), 0.0, 1.0, ArrowTheme.BLOCKED_DURATION)
 	else:
 		var path: Array = paths[index]
 		var length := 0.0
@@ -153,12 +142,12 @@ func animate_path(index: int, is_blocked: bool) -> void:
 		var heading := exit_heading(index)
 		var exit_distance := distance_to_edge(_point(path[-1]), heading)
 		var travel := length + exit_distance + 4.0
+		animations[index]["travel"] = travel
 		tween.tween_method(_update_motion.bind(index), 0.0, travel, travel / SLITHER_SPEED)
 	await tween.finished
 	animations.erase(index)
 	if not is_blocked:
 		remove_arrow(index)
-		release_light(index)
 	queue_redraw()
 
 func remove_arrow(index: int) -> void:
@@ -186,31 +175,6 @@ func distance_to_edge(point: Vector2, heading: Vector2) -> float:
 		vertical = (edge_y - point.y) / heading.y
 	return maxf(0.0, minf(horizontal, vertical))
 
-func release_light(index: int) -> void:
-	var heading := exit_heading(index)
-	var midpoint := size / 2.0
-	var tip := (_point(paths[index][-1]) - midpoint) * zoom + midpoint + pan
-	var distance := distance_to_edge(tip, heading)
-	var edge := tip + heading * distance
-	var tween := create_tween()
-	var splash := {
-		"origin": edge.clamp(Vector2.ONE * 26.0, size - Vector2.ONE * 26.0),
-		"heading": heading,
-		"progress": 0.0,
-		"tween": tween,
-	}
-	splashes.append(splash)
-	tween.tween_method(_update_splash.bind(splash), 0.0, 1.0, 0.72)
-	tween.finished.connect(func():
-		splash.erase("tween")
-		splashes.erase(splash)
-		queue_redraw()
-	)
-
-func _update_splash(value: float, splash: Dictionary) -> void:
-	splash["progress"] = value
-	queue_redraw()
-
 func _update_motion(value: float, index: int) -> void:
 	animations[index]["motion"] = value
 	queue_redraw()
@@ -235,7 +199,7 @@ func animate_hint(index: int) -> void:
 	highlighted = index
 	focus_hint()
 	hint_tween = create_tween()
-	hint_tween.tween_method(update_hint, 0.0, 1.0, 1.35)
+	hint_tween.tween_method(update_hint, 0.0, 1.0, ArrowTheme.HINT_DURATION)
 	hint_tween.finished.connect(func():
 		highlighted = -1
 		queue_redraw()
@@ -263,6 +227,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.canceled:
 			pointers.erase(event.index)
+			queue_redraw()
 		else:
 			handle_pointer(event.index, event.position, event.pressed)
 		accept_event()
@@ -282,7 +247,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func handle_pointer(id: int, position: Vector2, pressed: bool) -> void:
 	if pressed:
-		pointers[id] = {"start": position, "position": position, "dragging": false}
+		pointers[id] = {"start": position, "position": position, "dragging": false,
+			"arrow": arrow_at(board_point(position))}
+		queue_redraw()
 		if magnify_enabled and id >= 0 and touch_ids().size() >= 2:
 			for touch_id in touch_ids():
 				pointers[touch_id]["dragging"] = true
@@ -291,9 +258,9 @@ func handle_pointer(id: int, position: Vector2, pressed: bool) -> void:
 		return
 	var dragging: bool = pointers[id]["dragging"]
 	pointers.erase(id)
+	queue_redraw()
 	if not dragging and Rect2(Vector2.ZERO, size).has_point(position):
-		var center := size / 2.0
-		select_at((position - center - pan) / zoom + center)
+		select_at(board_point(position))
 
 func touch_ids() -> Array[int]:
 	var ids: Array[int] = []
@@ -336,7 +303,16 @@ func set_zoom_around(target_zoom: float, origin_point: Vector2, destination_poin
 	var center := size * 0.5
 	set_pan(destination_point - center - (origin_point - center - pan) * zoom / previous_zoom)
 
+func board_point(position: Vector2) -> Vector2:
+	var center := size / 2.0
+	return (position - center - pan) / zoom + center
+
 func select_at(location: Vector2) -> void:
+	var selected := arrow_at(location)
+	if selected >= 0:
+		path_selected.emit(selected)
+
+func arrow_at(location: Vector2) -> int:
 	var closest := spacing * 0.44
 	var selected := -1
 	for index in active:
@@ -350,8 +326,7 @@ func select_at(location: Vector2) -> void:
 			if distance < closest:
 				closest = distance
 				selected = index
-	if selected >= 0:
-		path_selected.emit(selected)
+	return selected
 
 func _point(cell: Vector2i) -> Vector2:
 	return origin + Vector2(cell) * cell_spacing
@@ -379,70 +354,66 @@ func _draw() -> void:
 	for index in active:
 		_draw_path(index)
 	draw_set_transform(Vector2.ZERO)
-	for splash in splashes:
-		draw_light_splash(splash["origin"], splash["heading"], splash["progress"])
-
-func draw_light_splash(pulse_origin: Vector2, pulse_heading: Vector2, progress: float) -> void:
-	var fade := 1.0 - progress
-	var expansion := 1.0 - pow(fade, 2.5)
-	var radius := lerpf(12.0, 86.0, expansion)
-	var gold := Color("#fcca8b")
-	var pale_gold := Color("#fff2c4")
-	for layer in range(4, 0, -1):
-		draw_circle(pulse_origin, radius * float(layer) / 4.0,
-			Color(gold, fade * 0.065), true, -1.0, true)
-	draw_arc(pulse_origin, radius * 0.75, 0.0, TAU, 48, Color(gold, fade * 0.5), 2.0, true)
-	draw_circle(pulse_origin, 10.0 * fade + 2.0, Color(pale_gold, fade), true, -1.0, true)
-	for spark in range(22):
-		var angle := spark * 2.399963
-		var drift := Vector2.from_angle(angle)
-		var speed := 0.42 + float((spark * 7) % 13) / 14.0
-		var point := pulse_origin + (drift * speed - pulse_heading * 0.28) * radius
-		var spark_size := (1.4 + float(spark % 4) * 0.85) * (0.4 + 0.6 * fade)
-		draw_circle(point, spark_size * 2.3, Color(gold, fade * 0.22), true, -1.0, true)
-		draw_circle(point, spark_size, Color(pale_gold, fade * 0.94), true, -1.0, true)
-		if spark % 5 == 0:
-			draw_line(point - drift * spark_size * 3.0, point,
-				Color(gold, fade * 0.72), 1.6, true)
 
 func _draw_path(index: int) -> void:
-	var color: Color = arrow_colors.get(index, INK)
-	var offset := Vector2.ZERO
+	var color := arrow_theme.arrow_color(index)
+	var outline := arrow_theme.outline_color()
 	var heading := exit_heading(index)
 	if index == highlighted:
-		var strength := 1.0 - smoothstep(0.25, 1.0, hint_progress)
-		color = color.lerp(Color("#88f1cb"), strength)
-		var wiggle := sin(hint_progress * TAU * 4.0) * strength * minf(5.0, spacing * 0.24)
-		offset = heading.orthogonal() * wiggle
+		var pulse := sin(hint_progress * PI)
+		var hint_color := Color("#A15C00") if arrow_theme.light_background else Color("#FFD166")
+		color = color.lerp(hint_color, 0.8 * pulse)
+	for pointer in pointers.values():
+		if pointer.arrow == index and not pointer.dragging:
+			color = color.lightened(0.14)
+			break
 	var state: Dictionary = animations.get(index, {})
 	var motion: float = state.get("motion", 0.0)
 	var blocked: bool = state.get("blocked", false)
+	var offset := Vector2.ZERO
+	var opacity := 1.0
 	if blocked:
-		color = Color("#ff9685")
-		offset = heading * sin(motion * PI) * minf(10.0, spacing * 0.18)
-	if light_background:
-		color = color.darkened(0.56)
+		var flash := sin(motion * PI)
+		var blocked_color := Color("#B91C1C") if arrow_theme.light_background else Color("#FF8A80")
+		color = color.lerp(blocked_color, flash)
+		if arrow_theme.visual_effects:
+			offset = heading * flash * minf(6.0, spacing * 0.12)
+	elif motion > 0.0:
+		opacity = 1.0 - smoothstep(ArrowTheme.ESCAPE_FADE_START, 1.0, motion / float(state["travel"]))
 	var points := PackedVector2Array()
 	for cell in paths[index]:
 		points.append(_point(cell) + offset)
 	if not blocked and motion > 0.0:
 		points = _slither_points(points, heading, motion)
 	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
-	var head_size := minf(8.0, spacing * 0.36)
-	draw_polyline(points, color, stroke, true)
+	var outline_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
+	var outer_stroke := stroke + outline_width * 2.0
+	var head_size := minf(8.0, spacing * 0.29)
+	if not arrow_theme.light_background and arrow_theme.visual_effects:
+		draw_polyline(points, Color(color, opacity * ArrowTheme.GLOW_OPACITY),
+			outer_stroke + minf(3.0, spacing * 0.10), true)
+	draw_polyline(points, Color(outline, opacity), outer_stroke, true)
 	for point in points:
-		draw_circle(point, stroke / 2.0, color, true, -1.0, true)
+		draw_circle(point, outer_stroke * 0.5, Color(outline, opacity), true, -1.0, true)
+	draw_polyline(points, Color(color, opacity), stroke, true)
+	for point in points:
+		draw_circle(point, stroke * 0.5, Color(color, opacity), true, -1.0, true)
+	var head := points[-1]
+	draw_arrowhead(head, heading, head_size + outline_width, Color(outline, opacity))
+	draw_arrowhead(head, heading, head_size, Color(color, opacity))
 	if crystal_for_arrow.has(index):
 		var tail := points[0]
 		var radius := minf(6.0, spacing * 0.34)
 		draw_colored_polygon(PackedVector2Array([tail + Vector2(0, -radius),
 			tail + Vector2(radius, 0), tail + Vector2(0, radius), tail + Vector2(-radius, 0)]),
-			Color("#a4a3d4"))
+			Color(Color("#a4a3d4"), opacity))
 	if line_for_arrow.has(index):
-		draw_circle(points[0], maxf(1.8, spacing * 0.26), line_for_arrow[index]["color"], true)
-	var tip := points[-1] + heading * head_size
-	var wing := heading.orthogonal() * head_size
-	draw_colored_polygon(PackedVector2Array([tip, points[-1] - heading * head_size * 0.75 + wing, points[-1] - heading * head_size * 0.75 - wing]), color)
+		draw_circle(points[0], maxf(1.8, spacing * 0.26), Color(line_for_arrow[index]["color"], opacity), true, -1.0, true)
+
+func draw_arrowhead(head: Vector2, heading: Vector2, radius: float, color: Color) -> void:
+	var wing := heading.orthogonal() * radius
+	var base := head - heading * radius * 0.75
+	draw_colored_polygon(PackedVector2Array([head + heading * radius, base + wing, base - wing]), color)
 
 func _slither_points(path: PackedVector2Array, heading: Vector2, travel: float) -> PackedVector2Array:
 	# Advance the tail by the same distance as the head, retaining the bends between them.

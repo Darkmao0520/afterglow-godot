@@ -5,12 +5,9 @@ const AFTERGLOW = preload("res://afterglow.gdshader")
 const MUSIC = preload("res://audio/afterglow.ogg")
 const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
-const GAME_LOGO = preload("res://assets/images/game_logo.png")
-const LIGHT_BACKGROUND = Color("#ADD8E6")
-const DARK_BACKGROUND = Color("#191970")
+const GAME_LOGO = preload("res://assets/images/logo/main_logo.png")
+const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const LEVELS_PER_PAGE = 12
-const PLAYABLE_LEVEL_LIMIT = 15
-const ROTATED_BOARD_LEVELS = [11, 12, 14, 15]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
 const CORAL = Color("#b74236")
@@ -24,7 +21,7 @@ var interface_font := FontVariation.new()
 var music_player := AudioStreamPlayer.new()
 var sound_player := AudioStreamPlayer.new()
 var background: ColorRect
-var light_background := false
+var arrow_theme := ArrowTheme.new()
 var lighting: ColorRect
 var atmosphere := ShaderMaterial.new()
 var light_tween: Tween
@@ -62,7 +59,8 @@ func _ready() -> void:
 
 	levels = JSON.parse_string(FileAccess.get_file_as_string("res://levels.json"))
 	progress.load("user://progress.cfg")
-	apply_background(progress.get_value("settings", "light_background", false))
+	arrow_theme.changed.connect(update_background)
+	arrow_theme.restore(progress)
 	music_player.stream = MUSIC.duplicate()
 	music_player.stream.loop = true
 	music_player.volume_db = -17.0
@@ -71,7 +69,7 @@ func _ready() -> void:
 	sound_player.volume_db = -10.0
 	add_child(sound_player)
 	sync_music()
-	while level_index + 1 < mini(levels.size(), PLAYABLE_LEVEL_LIMIT) and is_cleared(level_index):
+	while level_index + 1 < levels.size() and is_cleared(level_index):
 		level_index += 1
 	show_home()
 
@@ -83,32 +81,19 @@ func update_atmosphere_size() -> void:
 func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
-	var band := Vector2.ZERO
-	var center_y := page.size.y * 0.5
-	if level_index >= 10 and level_index < 20:
-		var band_top := hearts.get_rect().end.y + 8.0
-		band = Vector2(band_top, lighting.size.y)
-		max_height = maxf(32.0, band.y - band.x)
-		center_y = (band.x + band.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
-	var rotated := ROTATED_BOARD_LEVELS.has(level_index + 1)
-	var available := Vector2(max_height, max_width) if rotated else Vector2(max_width, max_height)
-	var step := minf((available.x - 32.0) / spans.x, (available.y - 32.0) / spans.y)
+	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	board.size = spans * step + Vector2.ONE * 32.0
-	board.pivot_offset = board.size / 2.0
-	board.rotation = PI / 2.0 if rotated else 0.0
 	board.position.x = (page.size.x - board.size.x) / 2.0
-	anchor_vertically(board, 0.5, center_y - page.size.y * 0.5 - board.size.y / 2.0)
+	anchor_vertically(board, 0.5, -board.size.y / 2.0)
 	board.update_grid_geometry()
-	var footprint := Vector2(board.size.y, board.size.x) if rotated else board.size
-	atmosphere.set_shader_parameter("board_half_size", footprint / 2.0)
-	atmosphere.set_shader_parameter("play_background_band", band)
+	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
 
 func is_cleared(index: int) -> bool:
 	return progress.get_value("progress", "level_%d" % (index + 1), false)
 
 func is_level_locked(index: int) -> bool:
-	return index < 0 or index >= mini(levels.size(), PLAYABLE_LEVEL_LIMIT) or (
+	return index < 0 or index >= levels.size() or (
 		index > 0 and not is_cleared(index - 1))
 
 func box(fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
@@ -228,7 +213,7 @@ func show_levels(page_index := -1) -> void:
 	if page_index < 0:
 		page_index = floori(float(level_index) / LEVELS_PER_PAGE)
 	var first := page_index * LEVELS_PER_PAGE
-	var level_count := mini(PLAYABLE_LEVEL_LIMIT, levels.size())
+	var level_count := levels.size()
 	var last := mini(first + LEVELS_PER_PAGE, level_count)
 	var back := action("←", Rect2(26, 24, 62.1, 59.8), show_home)
 	back.tooltip_text = "Home"
@@ -270,15 +255,16 @@ func show_levels(page_index := -1) -> void:
 			style.shadow_offset = Vector2(0, 3)
 			tile.add_theme_stylebox_override(state, style)
 		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink))
-	var previous := action("‹", Rect2(64, 642, 59.8, 51.75), show_levels.bind(page_index - 1))
-	previous.add_theme_font_size_override("font_size", 23)
-	previous.disabled = first == 0
-	previous.tooltip_text = "Previous levels"
-	caption("%d – %d" % [first + 1, last], Rect2(130, 645, 220, 45), 21, PLUM, true)
-	var next := action("›", Rect2(356, 642, 59.8, 51.75), show_levels.bind(page_index + 1))
-	next.add_theme_font_size_override("font_size", 23)
-	next.disabled = last == level_count
-	next.tooltip_text = "Next levels"
+	if level_count > LEVELS_PER_PAGE:
+		var previous := action("‹", Rect2(64, 642, 59.8, 51.75), show_levels.bind(page_index - 1))
+		previous.add_theme_font_size_override("font_size", 23)
+		previous.disabled = first == 0
+		previous.tooltip_text = "Previous levels"
+		caption("%d – %d" % [first + 1, last], Rect2(130, 645, 220, 45), 21, PLUM, true)
+		var next := action("›", Rect2(356, 642, 59.8, 51.75), show_levels.bind(page_index + 1))
+		next.add_theme_font_size_override("font_size", 23)
+		next.disabled = last == level_count
+		next.tooltip_text = "Next levels"
 	center_panel_contents(container)
 	show_navigation("Levels")
 
@@ -310,11 +296,13 @@ func show_navigation(current_tab: String) -> void:
 
 	var tabs := ["Home", "Levels", "Settings"]
 	var destinations: Array[Callable] = [show_home, show_levels, show_settings]
+	var current_index := tabs.find(current_tab)
 	for index in range(tabs.size()):
 		var label: String = tabs[index]
 		var selected := label == current_tab
 		var fill := Color("#aee8ee") if selected else Color.TRANSPARENT
-		var tab := action(label, Rect2(32 + index * 140, 0, 136, 68), destinations[index])
+		var navigate := Callable() if selected else swipe_to_tab.bind(destinations[index], signi(index - current_index))
+		var tab := action(label, Rect2(32 + index * 140, 0, 136, 68), navigate)
 		tab.tooltip_text = label + " · Current screen" if selected else label
 		tab.add_theme_font_size_override("font_size", 17)
 		for state in ["normal", "hover", "pressed"]:
@@ -326,6 +314,12 @@ func show_navigation(current_tab: String) -> void:
 			tab.add_theme_stylebox_override(state, style)
 		tab.draw.connect(draw_navigation_icon.bind(tab, label))
 		anchor_vertically(tab, 1.0, -94.0)
+
+func swipe_to_tab(destination: Callable, direction: int) -> void:
+	destination.call()
+	var resting_x := page.position.x
+	page.position.x += direction * size.x
+	page.create_tween().tween_property(page, "position:x", resting_x, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 func draw_navigation_icon(tab: Button, label: String) -> void:
 	var center := Vector2(tab.size.x / 2.0, 22.0)
@@ -353,14 +347,13 @@ func open_level(index: int) -> void:
 	level_index = index
 	start_level()
 
-func apply_background(light: bool) -> void:
-	light_background = light
-	background.color = LIGHT_BACKGROUND if light else DARK_BACKGROUND
+func update_background() -> void:
+	background.color = arrow_theme.background_color()
 	atmosphere.set_shader_parameter("background_color", Vector3(background.color.r, background.color.g, background.color.b))
 
 func draw_background_icon(toggle: Button) -> void:
-	var center := Vector2(20, toggle.size.y / 2.0)
-	if light_background:
+	var center := Vector2(20 if toggle.size.x > 75.0 else toggle.size.x / 2.0, toggle.size.y / 2.0)
+	if arrow_theme.light_background:
 		toggle.draw_circle(center, 4.5, PLUM, true, -1.0, true)
 		for ray in range(8):
 			var direction := Vector2.from_angle(ray * TAU / 8.0)
@@ -369,6 +362,23 @@ func draw_background_icon(toggle: Button) -> void:
 		toggle.draw_arc(center, 8.0, 0.8, TAU - 0.8, 24, PLUM, 2.0, true)
 		toggle.draw_arc(center + Vector2(9, 0), 6.7,
 			2.11, 4.17, 18, PLUM, 2.0, true)
+
+func add_background_button(rect: Rect2, show_label := false) -> void:
+	var toggle := action("", rect, Callable())
+	toggle.tooltip_text = "Switch between light and dark backgrounds"
+	toggle.accessibility_name = toggle.tooltip_text
+	var refresh := func():
+		if show_label:
+			toggle.text = "   Light" if arrow_theme.light_background else "   Dark"
+		toggle.queue_redraw()
+	toggle.draw.connect(draw_background_icon.bind(toggle))
+	arrow_theme.changed.connect(toggle.queue_redraw)
+	toggle.pressed.connect(func():
+		arrow_theme.light_background = not arrow_theme.light_background
+		arrow_theme.save(progress)
+		refresh.call()
+	)
+	refresh.call()
 
 func show_settings() -> void:
 	new_page(true)
@@ -381,27 +391,34 @@ func show_settings() -> void:
 	var container := panel(Rect2(26, 103, 428, 606), Color("#fffbf3"), 26, BORDER)
 	panel(Rect2(44, 121, 392, 62), LILAC, 16)
 	caption("Background", Rect2(65, 121, 224, 62), 24, PLUM)
-	var appearance := action("   Light" if light_background else "   Dark", Rect2(313, 131, 105, 42), Callable())
-	appearance.tooltip_text = "Switch between light and dark backgrounds"
-	appearance.draw.connect(draw_background_icon.bind(appearance))
-	appearance.pressed.connect(func():
-		apply_background(not light_background)
-		progress.set_value("settings", "light_background", light_background)
-		progress.save("user://progress.cfg")
-		appearance.text = "   Light" if light_background else "   Dark"
-		appearance.queue_redraw()
+	add_background_button(Rect2(313, 131, 105, 42), true)
+	var palette := action("", Rect2(44, 187, 190, 37), Callable())
+	var effects := action("", Rect2(246, 187, 190, 37), Callable())
+	var refresh := func():
+		palette.text = "Palette: Universal" if arrow_theme.universal_palette else "Palette: Theme"
+		effects.text = "Arrow effects: On" if arrow_theme.visual_effects else "Arrow effects: Off"
+	palette.pressed.connect(func():
+		arrow_theme.universal_palette = not arrow_theme.universal_palette
+		arrow_theme.save(progress)
+		refresh.call()
 	)
-	setting_toggle("Music", "music", 197, true)
-	setting_toggle("Sound", "sound", 273, true)
-	setting_toggle("Vibration", "vibration", 349, false)
-	panel(Rect2(44, 422, 392, 1), BORDER, 0)
+	effects.pressed.connect(func():
+		arrow_theme.visual_effects = not arrow_theme.visual_effects
+		arrow_theme.save(progress)
+		refresh.call()
+	)
+	refresh.call()
+	setting_toggle("Music", "music", 230, true)
+	setting_toggle("Sound", "sound", 298, true)
+	setting_toggle("Vibration", "vibration", 366, false)
+	panel(Rect2(44, 434, 392, 1), BORDER, 0)
 
-	var language := panel(Rect2(44, 438, 392, 62), LILAC, 16)
+	var language := panel(Rect2(44, 444, 392, 62), LILAC, 16)
 	language.draw.connect(draw_setting_icon.bind(language, "language"))
-	caption("Language", Rect2(112, 438, 180, 62), 24, PLUM)
-	caption("English", Rect2(315, 438, 105, 62), 18, MUTED, true)
-	unavailable_setting("Restore Purchases", "restore", 514, "Purchases are unavailable in this preview")
-	unavailable_setting("Remove Ads", "ads", 590, "Afterglow currently has no ads")
+	caption("Language", Rect2(112, 444, 180, 62), 24, PLUM)
+	caption("English", Rect2(315, 444, 105, 62), 18, MUTED, true)
+	unavailable_setting("Restore Purchases", "restore", 512, "Purchases are unavailable in this preview")
+	unavailable_setting("Remove Ads", "ads", 580, "Afterglow currently has no ads")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	caption("Version %s" % version, Rect2(44, 660, 392, 32), 16, MUTED, true)
 
@@ -504,9 +521,10 @@ func start_level() -> void:
 	hearts = caption("", Rect2(32, 101, 130, 44), 27, CORAL, true)
 	hint = action("✦", Rect2(398, 100, 50, 45), show_hint)
 	hint.tooltip_text = "Hint"
+	add_background_button(Rect2(336, 100, 50, 45))
 
 	board = Board.new()
-	board.light_background = light_background
+	board.set_arrow_theme(arrow_theme)
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
 	page.move_child(board, 0)
@@ -596,7 +614,7 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
-	if won and level_index + 1 < mini(levels.size(), PLAYABLE_LEVEL_LIMIT):
+	if won and level_index + 1 < levels.size():
 		next_label = "Level %d  →" % (level_index + 2)
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
