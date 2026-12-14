@@ -2,7 +2,7 @@
 
 Afterglow is an arrow puzzle built with Godot 4. Clear the arrows to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.36-android/afterglow-android-v1.0.36.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.37-android/afterglow-android-v1.0.37.apk)**
 
 ## Run locally
 
@@ -14,7 +14,7 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 ## Campaign
 
-The campaign has ten 5 × 5 puzzles. Level 1 is a fixed, untimed tutorial with three clear exits. Later levels introduce blocking dependencies, L-shaped arrows, and Z-shaped arrows. Restarting restores all three hearts.
+The campaign has ten 5 × 5 puzzles. Level 1 is fixed and untimed, with two L-shaped arrows and one straight arrow. Release them down, right, then up. Z-shaped arrows first appear in Level 9. Restarting restores all three hearts.
 
 The guided tutorial opens on first launch. **Skip tutorial** returns control to the player without marking Level 1 complete. Replay the guide from **Settings → Help · Replay tutorial**. Clearing Level 1 unlocks Level 2. The grid button beside the theme control shows or hides the dashed cell boundaries and saves your preference.
 
@@ -42,7 +42,7 @@ Level 1 has white arrowheads. Levels 2–10 use saved cosmetic palette indices f
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.36-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.37-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
