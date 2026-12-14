@@ -7,6 +7,8 @@ const ARROW_SOUND = preload("res://audio/arrow.wav")
 const NUNITO = preload("res://fonts/Nunito.ttf")
 const GAME_LOGO = preload("res://assets/images/logo/main_logo.png")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
+const FirstLightTutorial = preload("res://scripts/tutorial/first_light_tutorial.gd")
+const TutorialPointer = preload("res://scripts/tutorial/tutorial_pointer.gd")
 const LEVELS_PER_PAGE = 12
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
@@ -42,6 +44,14 @@ var level_index := 0
 var levels: Array = []
 var progress := ConfigFile.new()
 var finished := false
+var tutorial: FirstLightTutorial
+var tutorial_footer: Panel
+var tutorial_message: Label
+var tutorial_next: Button
+var tutorial_skip: Button
+var tutorial_illustration: Control
+var tutorial_pointer: TutorialPointer
+var grid_button: Button
 
 func _ready() -> void:
 	theme = Theme.new()
@@ -89,21 +99,30 @@ func prepare_navigation() -> void:
 	show_settings()
 	await get_tree().process_frame
 	show_home()
+	if should_offer_tutorial():
+		start_tutorial()
 	await get_tree().process_frame
 
 func update_atmosphere_size() -> void:
 	atmosphere.set_shader_parameter("viewport_size", lighting.size)
 	if is_instance_valid(board) and board.get_parent() == page:
 		layout_board()
+		refresh_tutorial_pointer.call_deferred()
 
 func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
+	var center_offset := 0.0
+	if tutorial != null:
+		var tutorial_top := 150.0
+		var tutorial_bottom := page.size.y - 220.0
+		max_height = minf(max_height, tutorial_bottom - tutorial_top)
+		center_offset = (tutorial_top + tutorial_bottom - page.size.y) * 0.5
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	board.size = spans * step + Vector2.ONE * 32.0
 	board.position.x = (page.size.x - board.size.x) / 2.0
-	anchor_vertically(board, 0.5, -board.size.y / 2.0)
+	anchor_vertically(board, 0.5, center_offset - board.size.y / 2.0)
 	board.update_grid_geometry()
 	atmosphere.set_shader_parameter("board_half_size", board.size / 2.0)
 
@@ -245,6 +264,7 @@ func center_panel_contents(container: Panel) -> void:
 		anchor_vertically(child, 0.5, child.position.y - center_y)
 
 func new_page(full_height := false) -> void:
+	tutorial = null
 	set_process(false)
 	if is_instance_valid(level_timer):
 		level_timer.stop()
@@ -280,7 +300,7 @@ func show_home() -> void:
 	place(logo, Rect2(26, 0, 428, 320))
 	anchor_vertically(logo, 0.5, -306.0)
 
-	var play := action("", Rect2(192, 0, 96, 96), start_level, true)
+	var play := action("", Rect2(192, 0, 96, 96), open_level.bind(level_index), true)
 	play.tooltip_text = "Play"
 	play.accessibility_name = "Play"
 	play.add_theme_stylebox_override("normal", box(CORAL, 48))
@@ -440,13 +460,14 @@ func open_level(index: int) -> void:
 	if is_level_locked(index):
 		return
 	level_index = index
-	start_level()
+	start_level(index == 0 and should_offer_tutorial())
 
 func update_background() -> void:
 	background.color = arrow_theme.background_color()
 	atmosphere.set_shader_parameter("background_color", Vector3(background.color.r, background.color.g, background.color.b))
 	refresh_page_theme(page)
 	refresh_page_theme(prepared_levels_page)
+	refresh_tutorial_pointer()
 
 func draw_background_icon(toggle: Button) -> void:
 	var center := Vector2(20 if toggle.size.x > 75.0 else toggle.size.x / 2.0, toggle.size.y / 2.0)
@@ -516,8 +537,9 @@ func show_settings() -> void:
 	caption("English", Rect2(315, 444, 105, 62), 18, MUTED, true)
 	unavailable_setting("Restore Purchases", "restore", 512, "Purchases are unavailable in this preview")
 	unavailable_setting("Remove Ads", "ads", 580, "Afterglow currently has no ads")
+	action("Help · Replay tutorial", Rect2(44, 650, 266, 48), start_tutorial)
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	caption("Version %s" % version, Rect2(44, 660, 392, 32), 16, MUTED, true)
+	caption("Version %s" % version, Rect2(316, 658, 116, 32), 16, MUTED, true)
 
 	center_panel_contents(container)
 	show_navigation("Settings")
@@ -597,6 +619,7 @@ func draw_setting_toggle(toggle: Button) -> void:
 func add_grid_button() -> void:
 	var toggle := action("", Rect2(274, 98, 52, 48), Callable())
 	toggle.toggle_mode = true
+	grid_button = toggle
 	toggle.set_pressed_no_signal(board.show_grid_lines)
 	for state in ["pressed", "hover_pressed"]:
 		toggle.add_theme_stylebox_override(state, box(TITLE_FILL, 15, PLUM))
@@ -610,6 +633,8 @@ func add_grid_button() -> void:
 		progress.set_value("settings", "show_grid_lines", enabled)
 		progress.save("user://progress.cfg")
 		refresh.call()
+		if tutorial != null:
+			tutorial.grid_toggled()
 	)
 	refresh.call()
 
@@ -627,11 +652,98 @@ func sync_music() -> void:
 	else:
 		music_player.stop()
 
-func start_level() -> void:
+func should_offer_tutorial() -> bool:
+	return not is_cleared(0) and not progress.get_value("tutorial", "tutorial_completed", false) \
+		and not progress.get_value("tutorial", "tutorial_skipped", false)
+
+func start_tutorial() -> void:
+	level_index = 0
+	start_level(true)
+
+func restart_level() -> void:
+	start_level(tutorial != null and tutorial.step != FirstLightTutorial.Step.COMPLETED)
+
+func setup_tutorial() -> void:
+	hint.disabled = true
+	tutorial_footer = panel(Rect2(24, 0, 432, 176), PANEL_FILL, 24, BORDER)
+	anchor_vertically(tutorial_footer, 1.0, -184.0)
+	tutorial_message = caption("", Rect2(44, 0, 392, 63), 19, PLUM, true)
+	tutorial_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	anchor_vertically(tutorial_message, 1.0, -178.0)
+	tutorial_illustration = Control.new()
+	tutorial_illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place(tutorial_illustration, Rect2(150, 0, 180, 45))
+	anchor_vertically(tutorial_illustration, 1.0, -113.0)
+	tutorial_illustration.draw.connect(draw_blocking_example.bind(tutorial_illustration))
+	tutorial_skip = action("Skip tutorial", Rect2(44, 0, 152, 48), skip_tutorial)
+	anchor_vertically(tutorial_skip, 1.0, -64.0)
+	tutorial_next = action("Start", Rect2(284, 0, 152, 48), tutorial.advance_prompt, true)
+	anchor_vertically(tutorial_next, 1.0, -64.0)
+	tutorial_pointer = TutorialPointer.new()
+	page.add_child(tutorial_pointer)
+	tutorial_pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tutorial.changed.connect(refresh_tutorial)
+	refresh_tutorial()
+
+func refresh_tutorial() -> void:
+	var step := tutorial.step
+	var complete := step == FirstLightTutorial.Step.COMPLETED
+	tutorial_message.text = FirstLightTutorial.MESSAGES[step]
+	tutorial_footer.visible = not complete
+	tutorial_message.visible = not complete
+	tutorial_skip.visible = not complete
+	tutorial_illustration.visible = step == FirstLightTutorial.Step.BLOCKING_EXPLANATION
+	tutorial_next.visible = step == FirstLightTutorial.Step.WELCOME or tutorial_illustration.visible
+	tutorial_next.text = "Next" if tutorial_illustration.visible else "Start"
+	grid_button.disabled = step != FirstLightTutorial.Step.GRID_TOGGLE
+	refresh_tutorial_pointer()
+
+func refresh_tutorial_pointer() -> void:
+	if tutorial == null or not is_instance_valid(tutorial_pointer):
+		return
+	var color := Color("#B45309") if arrow_theme.light_background else Color("#FFD166")
+	if tutorial.step == FirstLightTutorial.Step.GRID_TOGGLE:
+		tutorial_pointer.point_at(grid_button.get_rect(), color)
+		return
+	var index := tutorial.target_arrow()
+	if index >= 0 and board.can_select(index):
+		var path: Array = board.paths[index]
+		var start: Vector2 = board.position + board._point(path[0])
+		var tip: Vector2 = board.position + board._point(path[-1])
+		var bounds := Rect2(start, Vector2.ZERO).expand(tip).grow(10.0)
+		tutorial_pointer.point_at(bounds, color)
+	else:
+		tutorial_pointer.clear_target()
+
+func skip_tutorial() -> void:
+	if tutorial == null:
+		return
+	progress.set_value("tutorial", "tutorial_skipped", true)
+	progress.save("user://progress.cfg")
+	tutorial = null
+	tutorial_pointer.clear_target()
+	for item in [tutorial_footer, tutorial_message, tutorial_illustration, tutorial_next, tutorial_skip, tutorial_pointer]:
+		item.hide()
+		item.queue_free()
+	hint.disabled = false
+	grid_button.disabled = false
+
+func draw_blocking_example(art: Control) -> void:
+	var ink := Color("#B45309") if arrow_theme.light_background else Color("#FFD166")
+	art.draw_line(Vector2(26, 23), Vector2(87, 23), ink, 4.0, true)
+	art.draw_polyline(PackedVector2Array([Vector2(77, 15), Vector2(88, 23), Vector2(77, 31)]), ink, 4.0, true)
+	art.draw_dashed_line(Vector2(96, 23), Vector2(151, 23), text_color(MUTED), 2.0, 5.0)
+	art.draw_line(Vector2(119, 8), Vector2(119, 38), text_color(CORAL), 5.0, true)
+	art.draw_polyline(PackedVector2Array([Vector2(111, 17), Vector2(119, 8), Vector2(127, 17)]),
+		text_color(CORAL), 4.0, true)
+
+func start_level(guided := false) -> void:
 	if is_instance_valid(prepared_levels_page):
 		prepared_levels_page.queue_free()
 		prepared_levels_page = null
 	new_page(true)
+	if guided:
+		tutorial = FirstLightTutorial.new()
 	atmosphere.set_shader_parameter("restored_light", 0.0)
 	lighting.show()
 	life = 3
@@ -641,7 +753,7 @@ func start_level() -> void:
 	back.add_theme_font_size_override("font_size", 23)
 	panel(Rect2(165, 31, 150, 49), CREAM, 22)
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
-	action("↻", Rect2(398, 32, 50, 48), start_level).tooltip_text = "Restart puzzle"
+	action("↻", Rect2(398, 32, 50, 48), restart_level).tooltip_text = "Restart puzzle"
 	panel(Rect2(32, 91, 416, 1), BORDER, 0)
 	panel(Rect2(32, 101, 130, 44), CREAM, 19)
 	hearts = caption("", Rect2(32, 101, 130, 44), 27, CORAL, true)
@@ -651,6 +763,7 @@ func start_level() -> void:
 
 	board = Board.new()
 	board.set_arrow_theme(arrow_theme)
+	board.allow_universal_palette = level_index != 0
 	board.show_grid_lines = progress.get_value("settings", "show_grid_lines", true)
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
@@ -661,6 +774,8 @@ func start_level() -> void:
 	layout_board()
 	board.path_selected.connect(choose_path)
 	add_grid_button()
+	if tutorial != null:
+		setup_tutorial()
 	if not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
@@ -707,6 +822,8 @@ func show_hint() -> void:
 func choose_path(index: int) -> void:
 	if finished or not board.can_select(index):
 		return
+	if tutorial != null and tutorial.target_arrow() != index:
+		return
 	var current := board
 	var valid: bool = board.can_exit(index)
 	if progress.get_value("settings", "sound", true):
@@ -719,16 +836,22 @@ func choose_path(index: int) -> void:
 		update_hud()
 		if life == 0:
 			end_level(false)
+	if tutorial != null and valid:
+		tutorial_pointer.clear_target()
 	await current.animate_path(index, not valid)
 	if finished or not is_instance_valid(current) or current.get_parent() != page:
 		return
 	if valid:
+		if tutorial != null:
+			tutorial.arrow_escaped(index)
 		if light_tween and light_tween.is_running():
 			light_tween.kill()
 		var restored := 1.0 - float(board.active.size()) / float(board.paths.size())
 		light_tween = board.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		light_tween.tween_property(atmosphere, "shader_parameter/restored_light", restored, 0.6)
 	if board.active.is_empty():
+		if tutorial != null and tutorial.step == FirstLightTutorial.Step.COMPLETED:
+			progress.set_value("tutorial", "tutorial_completed", true)
 		progress.set_value("progress", "level_%d" % (level_index + 1), true)
 		progress.save("user://progress.cfg")
 		end_level(true)
@@ -741,17 +864,21 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	hint.disabled = true
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
 	var first_light_completed := won and level_index == 9
+	var tutorial_completed := won and tutorial != null and tutorial.step == FirstLightTutorial.Step.COMPLETED
 	var message := "Light restored!" if won else loss_message
 	if first_light_completed:
 		message = "First Light Completed! Your next adventure awaits."
-	var result := caption(message, Rect2(52, 0, 376, 58), 24 if first_light_completed else 32, PLUM, true)
-	if first_light_completed:
+	if tutorial_completed:
+		message = FirstLightTutorial.MESSAGES[FirstLightTutorial.Step.COMPLETED]
+	var long_message := first_light_completed or tutorial_completed
+	var result := caption(message, Rect2(52, 0, 376, 58), 22 if long_message else 32, PLUM, true)
+	if long_message:
 		result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	anchor_vertically(result, 0.5, -73.0)
 	var next_label := "Back to trail" if won else "Try again"
 	var next_action := show_home if won else start_level
 	if won and not first_light_completed and level_index + 1 < levels.size():
-		next_label = "Level %d  →" % (level_index + 2)
+		next_label = "Continue to Level 2" if tutorial_completed else "Level %d  →" % (level_index + 2)
 		next_action = open_level.bind(level_index + 1)
 	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
 	anchor_vertically(next, 0.5, -4.0)

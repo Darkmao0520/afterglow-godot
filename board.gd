@@ -11,6 +11,7 @@ const LINE_COLORS = [Color("#b7a4ff"), Color("#84c1ed"), Color("#87c9b3"),
 var paths: Array = []
 var palette_indices := PackedInt32Array()
 var arrow_theme := ArrowTheme.new()
+var allow_universal_palette := true
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
 var crystal_for_arrow: Dictionary = {}
@@ -466,7 +467,7 @@ func _draw_path(index: int) -> void:
 	var trail_gradient := arrow_theme.escape_trail_gradient() if arrow_theme.visual_effects else null
 	visual.update_escape_trail(heading, travel, minf(24.0, spacing * 0.65), trail_gradient)
 	var palette_index := palette_indices[index]
-	var texture := arrow_theme.gradient_texture(palette_index)
+	var texture := arrow_theme.gradient_texture(palette_index, allow_universal_palette)
 	if visual.body.texture != texture:
 		visual.body.texture = texture
 	visual.body.self_modulate = Color(1.10, 1.10, 1.10) if selected else Color.WHITE

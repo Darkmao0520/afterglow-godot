@@ -61,10 +61,10 @@ func primary_text() -> Color:
 func secondary_text() -> Color:
 	return Color("#344B68") if light_background else LIGHT_BACKGROUND
 
-func gradient_texture(palette_index := -1) -> GradientTexture2D:
+func gradient_texture(palette_index := -1, allow_universal := true) -> GradientTexture2D:
 	if palette_index >= 0:
 		return light_accent_textures[palette_index] if light_background else dark_accent_textures[palette_index]
-	if universal_palette:
+	if universal_palette and allow_universal:
 		return universal_texture
 	return light_texture if light_background else dark_texture
 
