@@ -122,6 +122,9 @@ func layout_board() -> void:
 		var tutorial_bottom := page.size.y - 220.0
 		max_height = minf(max_height, tutorial_bottom - tutorial_top)
 		center_offset = (tutorial_top + tutorial_bottom - page.size.y) * 0.5
+	if level_index == 0:
+		max_width = minf(max_width, page.size.x * 0.23 + 32.0)
+		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	board.size = spans * step + Vector2.ONE * 32.0
@@ -639,7 +642,7 @@ func add_grid_button() -> void:
 	for state in ["pressed", "hover_pressed"]:
 		toggle.add_theme_stylebox_override(state, box(TITLE_FILL, 15, PLUM))
 	var refresh := func():
-		toggle.tooltip_text = "Hide grid lines" if toggle.button_pressed else "Show grid lines"
+		toggle.tooltip_text = "Hide escape guides" if toggle.button_pressed else "Show escape guides"
 		toggle.accessibility_name = toggle.tooltip_text
 		toggle.queue_redraw()
 	toggle.draw.connect(draw_grid_icon.bind(toggle))
@@ -864,7 +867,7 @@ func choose_path(index: int) -> void:
 		return
 	if valid:
 		if tutorial != null:
-			tutorial.arrow_escaped(index)
+			tutorial.arrow_escaped(index, board.active.is_empty())
 		if light_tween and light_tween.is_running():
 			light_tween.kill()
 		var restored := 1.0 - float(board.active.size()) / float(board.paths.size())

@@ -57,6 +57,7 @@ func set_arrow_theme(value: ArrowTheme) -> void:
 	queue_redraw()
 
 func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
+	active.clear()
 	for visual in arrow_visuals:
 		visual.hide()
 		visual.queue_free()
@@ -101,7 +102,6 @@ func update_grid_geometry() -> void:
 	cell_spacing = (size - Vector2.ONE * 32.0) / (Vector2(grid_dimensions) - Vector2.ONE)
 	spacing = minf(cell_spacing.x, cell_spacing.y)
 	origin = Vector2.ONE * 16.0
-	update_grid_dashes()
 	var stroke := clampf(spacing * 0.15, 1.6, 5.0)
 	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, spacing * 0.05)
 	var head_radius := minf(8.0, spacing * 0.29)
@@ -124,19 +124,34 @@ func update_grid_geometry() -> void:
 			marker_color = line_for_arrow[index]["color"]
 		arrow_visuals[index].set_geometry(points, stroke, border_width, head_radius,
 			marker_radius, marker_color, crystal)
+	update_grid_dashes()
 	set_pan(pan)
 
 func update_grid_dashes() -> void:
 	grid_dashes.clear()
 	if spacing <= 0.0:
 		return
-	# Escape rays run through cell centers in the arrowhead's direction.
-	for column in range(grid_dimensions.x):
-		var x := _point(Vector2i(column, 0)).x
-		append_grid_dashes(Vector2(x, 0.0), Vector2(x, size.y), Vector2.DOWN)
-	for row in range(grid_dimensions.y):
-		var y := _point(Vector2i(0, row)).y
-		append_grid_dashes(Vector2(0.0, y), Vector2(size.x, y), Vector2.RIGHT)
+	var guides := {}
+	for index in active:
+		if animations.has(index) and not animations[index]["blocked"]:
+			continue
+		var step := direction(index)
+		if step == Vector2i.ZERO:
+			continue
+		var cell: Vector2i = paths[index][-1]
+		var key := Vector3i(step.x, step.y, step.x * cell.y - step.y * cell.x)
+		var heading := exit_heading(index)
+		var visual := arrow_visuals[index]
+		var start := visual.resting_points[-1] + heading * visual.head_outline.polygon[0].x
+		var length := distance_to_edge(start, heading)
+		# Collinear guides pointing at the same edge only need the longest ray.
+		if not guides.has(key) or length > guides[key].z:
+			guides[key] = Vector3(start.x, start.y, length)
+	for key: Vector3i in guides:
+		var ray: Vector3 = guides[key]
+		var start := Vector2(ray.x, ray.y)
+		var heading := (Vector2(key.x, key.y) * cell_spacing).normalized()
+		append_grid_dashes(start, start + heading * ray.z, heading)
 
 func append_grid_dashes(start: Vector2, end: Vector2, direction: Vector2) -> void:
 	var length := (end - start).dot(direction)
@@ -161,6 +176,7 @@ func reset() -> void:
 	for visual in arrow_visuals:
 		visual.clear_escape_trail()
 		visual.show()
+	update_grid_dashes()
 	clear_hint()
 	queue_redraw()
 
@@ -228,6 +244,8 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	if is_blocked:
 		tween.tween_method(_update_motion.bind(index), 0.0, 1.0, ArrowTheme.BLOCKED_DURATION)
 	else:
+		update_grid_dashes()
+		queue_redraw()
 		var length := arrow_visuals[index].path_length
 		var heading := exit_heading(index)
 		var exit_distance := distance_to_edge(arrow_visuals[index].resting_points[-1], heading)

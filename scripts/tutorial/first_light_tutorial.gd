@@ -15,12 +15,13 @@ const MESSAGES = [
 ]
 
 var step := Step.WELCOME
+var final_arrow := 2
 
 func target_arrow() -> int:
 	match step:
 		Step.FIRST_ARROW: return 0
 		Step.ARROW_DIRECTION: return 1
-		Step.FINAL_ARROW: return 2
+		Step.FINAL_ARROW: return final_arrow
 	return -1
 
 func advance_prompt() -> void:
@@ -32,13 +33,18 @@ func grid_toggled() -> void:
 	if step == Step.GRID_TOGGLE:
 		advance_to(Step.BLOCKING_EXPLANATION)
 
-func arrow_escaped(index: int) -> void:
+func arrow_escaped(index: int, board_cleared: bool) -> void:
 	if index < 0 or index != target_arrow():
 		return
 	match step:
 		Step.FIRST_ARROW: advance_to(Step.ARROW_DIRECTION)
 		Step.ARROW_DIRECTION: advance_to(Step.GRID_TOGGLE)
-		Step.FINAL_ARROW: advance_to(Step.COMPLETED)
+		Step.FINAL_ARROW:
+			if board_cleared:
+				advance_to(Step.COMPLETED)
+			else:
+				final_arrow += 1
+				changed.emit()
 
 func advance_to(next: Step) -> void:
 	step = next
