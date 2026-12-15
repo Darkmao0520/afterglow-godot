@@ -8,6 +8,7 @@ const NUNITO = preload("res://fonts/Nunito.ttf")
 const GAME_LOGO = preload("res://assets/images/logo/main_logo.png")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const FirstLightTutorial = preload("res://scripts/tutorial/first_light_tutorial.gd")
+const GradeStamp = preload("res://scripts/grade_stamp.gd")
 const LevelResults = preload("res://scripts/level_results.gd")
 const TutorialPointer = preload("res://scripts/tutorial/tutorial_pointer.gd")
 const LEVELS_PER_PAGE = 12
@@ -950,6 +951,14 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	var retry := action("Try again", Rect2(94, 0, 292, 57), start_level, true)
 	anchor_vertically(retry, 0.5, -4.0)
 
+	var stamp_layer := Control.new()
+	stamp_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(stamp_layer)
+	stamp_layer.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	var stamp := GradeStamp.new()
+	stamp_layer.add_child(stamp)
+	stamp.play(GradeStamp.grade_for(false, 0, 0, 0), Vector2.ZERO, Vector2(153, -82))
+
 func show_level_results() -> void:
 	var message := ""
 	if level_index == 9:
@@ -964,7 +973,7 @@ func show_level_results() -> void:
 	var results := LevelResults.new()
 	overlay.add_child(results)
 	results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	var half_size := Vector2(1086, 1448) * LevelResults.SCALE * 0.5
+	var half_size := LevelResults.ART_SIZE * LevelResults.SCALE * 0.5
 	results.offset_left = -half_size.x
 	results.offset_right = half_size.x
 	results.offset_top = -half_size.y
