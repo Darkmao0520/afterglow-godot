@@ -136,7 +136,7 @@ func layout_board() -> void:
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	var grid_size := spans * step + Vector2.ONE * 32.0
-	if level_index >= 2:
+	if board.magnify_enabled:
 		var play_top := 166.0
 		board.size = Vector2(page.size.x, page.size.y - play_top)
 		board.position.x = 0.0
