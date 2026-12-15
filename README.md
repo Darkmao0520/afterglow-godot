@@ -2,7 +2,7 @@
 
 Afterglow is an arrow puzzle built with Godot 4. Clear the arrows to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.49-android/afterglow-android-v1.0.49.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.50-android/afterglow-android-v1.0.50.apk)**
 
 ## Run locally
 
@@ -42,7 +42,7 @@ Level 1 has white arrowheads. Levels 2–10 use saved cosmetic palette indices f
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.49-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.50-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.

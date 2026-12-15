@@ -136,7 +136,7 @@ func layout_board() -> void:
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	var grid_size := spans * step + Vector2.ONE * 32.0
-	if board.magnify_enabled:
+	if level_index >= 2:
 		var play_top := 166.0
 		board.size = Vector2(page.size.x, page.size.y - play_top)
 		board.position.x = 0.0
@@ -748,8 +748,9 @@ func refresh_tutorial_pointer() -> void:
 	var index := tutorial.target_arrow()
 	if index >= 0 and board.can_select(index):
 		var path: Array = board.paths[index]
-		var start: Vector2 = board.position + board._point(path[0])
-		var tip: Vector2 = board.position + board._point(path[-1])
+		var offset: Vector2 = board.position + board.view_offset()
+		var start: Vector2 = offset + board._point(path[0]) * board.zoom
+		var tip: Vector2 = offset + board._point(path[-1]) * board.zoom
 		var bounds := Rect2(start, Vector2.ZERO).expand(tip).grow(10.0)
 		tutorial_pointer.point_at(bounds, color)
 	else:
@@ -803,7 +804,7 @@ func start_level(guided := false) -> void:
 
 	board = Board.new()
 	board.set_arrow_theme(arrow_theme)
-	board.magnify_enabled = level_index >= 2
+	board.magnify_enabled = level_index >= 1
 	board.allow_universal_palette = level_index != 0
 	board.show_grid_lines = progress.get_value("settings", "show_grid_lines", true)
 	board.clip_contents = true
@@ -817,6 +818,8 @@ func start_level(guided := false) -> void:
 	add_grid_button()
 	if tutorial != null:
 		setup_tutorial()
+	elif level_index == 1 and not progress.get_value("tutorial", "pinch_tutorial_seen", false):
+		setup_pinch_tutorial()
 	if not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
@@ -828,6 +831,34 @@ func start_level(guided := false) -> void:
 	var seconds := int(levels[level_index]["seconds"])
 	if seconds > 0:
 		start_clock(seconds)
+
+func setup_pinch_tutorial() -> void:
+	var card := panel(Rect2(24, 0, 432, 116), PANEL_FILL, 24, BORDER)
+	var message := caption("Spread two fingers apart to zoom in.",
+		Rect2(42, 0, 396, 48), 19, PLUM, true)
+	var skip := action("Skip", Rect2(176, 0, 128, 48), Callable())
+	anchor_vertically(card, 1.0, -144.0)
+	anchor_vertically(message, 1.0, -138.0)
+	anchor_vertically(skip, 1.0, -86.0)
+	var dismiss := func():
+		progress.set_value("tutorial", "pinch_tutorial_seen", true)
+		progress.save("user://progress.cfg")
+		card.hide()
+		message.hide()
+		skip.hide()
+	skip.pressed.connect(dismiss)
+	var lesson := {"peak_zoom": 0.0}
+	board.pinch_zoomed.connect(func(scale: float):
+		if not card.visible:
+			return
+		if lesson.peak_zoom == 0.0 and scale >= 0.95:
+			message.text = "Pinch two fingers together to zoom out."
+			lesson.peak_zoom = scale
+		elif lesson.peak_zoom > 0.0:
+			lesson.peak_zoom = maxf(scale, lesson.peak_zoom)
+			if scale <= lesson.peak_zoom - 0.10:
+				dismiss.call()
+	)
 
 func start_clock(seconds: int) -> void:
 	panel(Rect2(178, 101, 124, 44), CREAM, 19)

@@ -1,6 +1,7 @@
 extends Control
 
 signal path_selected(index: int)
+signal pinch_zoomed(scale: float)
 
 const ArrowVisual = preload("res://arrow_visual.gd")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
@@ -28,7 +29,9 @@ var show_grid_lines := true:
 		show_grid_lines = enabled
 		queue_redraw()
 var magnify_enabled := false
-var zoom := 1.0
+const DEFAULT_ZOOM := 0.8
+const MIN_ZOOM := 0.6
+var zoom := DEFAULT_ZOOM
 var pan := Vector2.ZERO
 var pointers: Dictionary = {}
 
@@ -297,7 +300,7 @@ func _update_motion(value: float, index: int) -> void:
 
 func toggle_zoom() -> void:
 	magnify_enabled = not magnify_enabled
-	zoom = 1.0
+	zoom = DEFAULT_ZOOM
 	pointers.clear()
 	pan = Vector2.ZERO
 	queue_redraw()
@@ -306,7 +309,7 @@ func magnified_scale() -> float:
 	return maxf(2.5, float(maxi(grid_dimensions.x, grid_dimensions.y)) / 12.0)
 
 func set_pan(value: Vector2) -> void:
-	var limit := size * (zoom - 1.0) / 2.0
+	var limit := size * maxf(zoom - 1.0, 0.0) / 2.0
 	pan = value.clamp(-limit, limit)
 	queue_redraw()
 
@@ -413,17 +416,22 @@ func pinch_and_pan(previous: Vector2, position: Vector2, other: Vector2) -> void
 	var scale_change := 1.0
 	if previous_distance >= 8.0:
 		scale_change = position.distance_to(other) / previous_distance
+	var previous_zoom := zoom
 	set_zoom_around(zoom * scale_change, previous_midpoint, midpoint)
+	if not is_equal_approx(zoom, previous_zoom):
+		pinch_zoomed.emit(zoom)
 
 func set_zoom_around(target_zoom: float, origin_point: Vector2, destination_point: Vector2) -> void:
 	var previous_zoom := zoom
-	zoom = clampf(target_zoom, 1.0, magnified_scale() * 2.0)
+	zoom = clampf(target_zoom, MIN_ZOOM, magnified_scale() * 2.0)
 	var center := size * 0.5
 	set_pan(destination_point - center - (origin_point - center - pan) * zoom / previous_zoom)
 
+func view_offset() -> Vector2:
+	return size * 0.5 * (1.0 - zoom) + pan
+
 func board_point(position: Vector2) -> Vector2:
-	var center := size / 2.0
-	return (position - center - pan) / zoom + center
+	return (position - view_offset()) / zoom
 
 func select_at(location: Vector2) -> void:
 	var selected := arrow_at(location)
@@ -450,7 +458,7 @@ func _point(cell: Vector2i) -> Vector2:
 	return origin + Vector2(cell) * cell_spacing
 
 func _draw() -> void:
-	var offset := size / 2.0 * (1.0 - zoom) + pan
+	var offset := view_offset()
 	arrow_layer.position = offset
 	arrow_layer.scale = Vector2.ONE * zoom
 	draw_set_transform(offset, 0.0, Vector2.ONE * zoom)
