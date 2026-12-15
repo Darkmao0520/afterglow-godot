@@ -43,6 +43,7 @@ var clock_label: Label
 var hint: Button
 var next_hint_phrase := 0
 var life := 3
+var level_started_msec := 0
 var level_index := 0
 var levels: Array = []
 var progress := ConfigFile.new()
@@ -832,6 +833,7 @@ func start_level(guided := false) -> void:
 	var seconds := int(levels[level_index]["seconds"])
 	if seconds > 0:
 		start_clock(seconds)
+	level_started_msec = Time.get_ticks_msec()
 
 func setup_pinch_tutorial() -> void:
 	var card := panel(Rect2(24, 0, 432, 116), PANEL_FILL, 24, BORDER)
@@ -967,5 +969,6 @@ func show_level_results() -> void:
 	results.offset_right = half_size.x
 	results.offset_top = -half_size.y
 	results.offset_bottom = half_size.y
-	results.populate(level_index + 1, board.paths.size(), life, message,
+	var elapsed_seconds := (Time.get_ticks_msec() - level_started_msec) / 1000
+	results.populate(level_index + 1, elapsed_seconds, life, board.paths.size(), message,
 		show_home, advance, restart_level, has_next)
