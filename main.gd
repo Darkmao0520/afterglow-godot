@@ -8,6 +8,7 @@ const NUNITO = preload("res://fonts/Nunito.ttf")
 const GAME_LOGO = preload("res://assets/images/logo/main_logo.png")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const FirstLightTutorial = preload("res://scripts/tutorial/first_light_tutorial.gd")
+const LevelResults = preload("res://scripts/level_results.gd")
 const TutorialPointer = preload("res://scripts/tutorial/tutorial_pointer.gd")
 const LEVELS_PER_PAGE = 12
 const HINT_PHRASES := ["me!", "here!", "tap me!", "hi!", "yo!"]
@@ -937,23 +938,34 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 		level_timer.stop()
 		set_process(false)
 	hint.disabled = true
+	if won:
+		show_level_results()
+		return
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
-	var first_light_completed := won and level_index == 9
-	var tutorial_completed := won and tutorial != null and tutorial.step == FirstLightTutorial.Step.COMPLETED
-	var message := "Light restored!" if won else loss_message
-	if first_light_completed:
-		message = "First Light Completed! Your next adventure awaits."
-	if tutorial_completed:
-		message = FirstLightTutorial.MESSAGES[FirstLightTutorial.Step.COMPLETED]
-	var long_message := first_light_completed or tutorial_completed
-	var result := caption("", Rect2(66, 0, 348, 68), 20 if long_message else 32, PLUM, true)
+	var result := caption(loss_message, Rect2(66, 0, 348, 68), 32, PLUM, true)
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.text = message
 	anchor_vertically(result, 0.5, -77.0)
-	var next_label := "Back to trail" if won else "Try again"
-	var next_action := show_home if won else start_level
-	if won and level_index + 1 < levels.size():
-		next_label = "Continue to Level 2" if tutorial_completed else "Level %d  →" % (level_index + 2)
-		next_action = open_level.bind(level_index + 1)
-	var next := action(next_label, Rect2(94, 0, 292, 57), next_action, true)
-	anchor_vertically(next, 0.5, -4.0)
+	var retry := action("Try again", Rect2(94, 0, 292, 57), start_level, true)
+	anchor_vertically(retry, 0.5, -4.0)
+
+func show_level_results() -> void:
+	var message := ""
+	if level_index == 9:
+		message = "First Light Completed! Your next adventure awaits."
+	if tutorial != null and tutorial.step == FirstLightTutorial.Step.COMPLETED:
+		message = FirstLightTutorial.MESSAGES[FirstLightTutorial.Step.COMPLETED]
+	var has_next := not is_level_locked(level_index + 1)
+	var advance := open_level.bind(level_index + 1) if has_next else show_levels
+	var overlay := Control.new()
+	page.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var results := LevelResults.new()
+	overlay.add_child(results)
+	results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	var half_size := Vector2(1086, 1448) * LevelResults.SCALE * 0.5
+	results.offset_left = -half_size.x
+	results.offset_right = half_size.x
+	results.offset_top = -half_size.y
+	results.offset_bottom = half_size.y
+	results.populate(level_index + 1, board.paths.size(), life, message,
+		show_home, advance, restart_level, has_next)
