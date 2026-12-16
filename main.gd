@@ -8,6 +8,7 @@ const NUNITO = preload("res://fonts/Nunito.ttf")
 const GAME_LOGO = preload("res://assets/images/logo/main_logo.png")
 const ArrowTheme = preload("res://scripts/managers/arrow_theme_manager.gd")
 const FirstLightTutorial = preload("res://scripts/tutorial/first_light_tutorial.gd")
+const SpreadGesture = preload("res://scripts/spread_gesture.gd")
 const GradeStamp = preload("res://scripts/grade_stamp.gd")
 const LevelResults = preload("res://scripts/level_results.gd")
 const TutorialPointer = preload("res://scripts/tutorial/tutorial_pointer.gd")
@@ -844,7 +845,16 @@ func setup_pinch_tutorial() -> void:
 	anchor_vertically(card, 1.0, -144.0)
 	anchor_vertically(message, 1.0, -138.0)
 	anchor_vertically(skip, 1.0, -86.0)
+	var gesture := SpreadGesture.new()
+	page.add_child(gesture)
+	gesture.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	gesture.offset_left = 13
+	gesture.offset_right = 101
+	gesture.offset_top = 30
+	gesture.offset_bottom = 118
+	gesture.start(true)
 	var dismiss := func():
+		gesture.stop()
 		progress.set_value("tutorial", "pinch_tutorial_seen", true)
 		progress.save("user://progress.cfg")
 		card.hide()
@@ -856,6 +866,7 @@ func setup_pinch_tutorial() -> void:
 		if not card.visible:
 			return
 		if lesson.peak_zoom == 0.0 and scale >= 0.95:
+			gesture.start(false)
 			message.text = "Pinch two fingers together to zoom out."
 			lesson.peak_zoom = scale
 		elif lesson.peak_zoom > 0.0:
