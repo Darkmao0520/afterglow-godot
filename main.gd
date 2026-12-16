@@ -122,7 +122,7 @@ func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
-	if level_index in [16, 17, 18, 19, 20, 21]:
+	if level_index in [14, 16, 17, 18, 19, 20, 21]:
 		# Fit these dense grids in the space below the toolbar.
 		max_height = page.size.y - play_top - 18.0
 		center_offset = play_top * 0.5
