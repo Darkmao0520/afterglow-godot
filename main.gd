@@ -118,9 +118,14 @@ func update_atmosphere_size() -> void:
 		refresh_tutorial_pointer.call_deferred()
 
 func layout_board() -> void:
+	var play_top := 166.0
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
+	if level_index in [16, 17, 18, 19, 20, 21]:
+		# Fit these dense grids in the space below the toolbar.
+		max_height = page.size.y - play_top - 18.0
+		center_offset = play_top * 0.5
 	var reference_spacing := page.size.x * 0.23 / float(int(levels[0]["width"]) - 1)
 	if tutorial != null:
 		var tutorial_top := 150.0
@@ -141,7 +146,6 @@ func layout_board() -> void:
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	var grid_size := spans * step + Vector2.ONE * 32.0
 	if board.magnify_enabled:
-		var play_top := 166.0
 		board.size = Vector2(page.size.x, page.size.y - play_top)
 		board.position.x = 0.0
 		anchor_vertically(board, 0.0, play_top)

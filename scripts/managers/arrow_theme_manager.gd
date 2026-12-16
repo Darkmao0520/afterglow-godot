@@ -77,10 +77,11 @@ static func load_arrow_assignments(config: ConfigFile, level: int, arrow_count: 
 	var assignments := PackedInt32Array()
 	assignments.resize(arrow_count)
 	assignments.fill(-1)
-	if level < 2 or level > 10 or arrow_count == 0:
+	var level_22_palette := level == 22
+	if arrow_count == 0 or ((level < 2 or level > 10) and not level_22_palette):
 		return assignments
 
-	var colored_count := clampi(roundi(arrow_count * COLORED_FRACTION), 1, arrow_count)
+	var colored_count := mini(21, arrow_count) if level_22_palette else clampi(roundi(arrow_count * COLORED_FRACTION), 1, arrow_count)
 	var key := "level_%d" % level
 	var saved = config.get_value("arrow_cosmetics", key, PackedInt32Array())
 	if saved is PackedInt32Array and saved.size() == arrow_count:
