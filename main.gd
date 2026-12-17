@@ -122,8 +122,10 @@ func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
-	if level_index in [14, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27, 28, 29]:
+	var roomier_grid := level_index >= 14
+	if roomier_grid:
 		# Fit these dense grids in the space below the toolbar.
+		max_width = page.size.x - 16.0
 		max_height = page.size.y - play_top - 18.0
 		center_offset = play_top * 0.5
 	var reference_spacing := page.size.x * 0.23 / float(int(levels[0]["width"]) - 1)
@@ -144,6 +146,12 @@ func layout_board() -> void:
 		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
+	if roomier_grid:
+		# Fit the visible grid at the starting zoom, reserving room for arrowheads.
+		var visible_space := Vector2(page.size.x, page.size.y - play_top) - Vector2.ONE * 48.0
+		var fit_step := minf(visible_space.x / spans.x, visible_space.y / spans.y) / Board.DEFAULT_ZOOM
+		step = minf(step * 1.25, fit_step)
+		reference_spacing = minf(reference_spacing, step * 1.4)
 	var grid_size := spans * step + Vector2.ONE * 32.0
 	if board.magnify_enabled:
 		board.size = Vector2(page.size.x, page.size.y - play_top)
