@@ -14,7 +14,7 @@ const HEART_BACKGROUND := Rect2(860, 242, 16, 194)
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-func populate(level_number: int, elapsed_seconds: int, lives: int, arrows_cleared: int, message: String,
+func populate(level_number: int, elapsed_seconds: int, lives: int, arrows_cleared: int, rank: String, message: String,
 		home: Callable, advance: Callable, replay: Callable, has_next: bool) -> void:
 	# Extend the results band while keeping the hearts and buttons at their original proportions.
 	texture_region(Rect2(0, 0, 1086, 670), Rect2(0, 0, 1086, 670))
@@ -40,12 +40,9 @@ func populate(level_number: int, elapsed_seconds: int, lives: int, arrows_cleare
 		note.add_theme_color_override("font_outline_color", Color("#191970"))
 		note.add_theme_constant_override("outline_size", 6)
 
-	# Allow half a second per arrow plus setup time, rounded up to five seconds.
-	var target := 5 * ceili((15.0 + arrows_cleared * 0.5) / 5.0)
-	var grade := GradeStamp.grade_for(true, lives, elapsed_seconds, target)
 	var stamp := GradeStamp.new()
 	add_child(stamp)
-	stamp.play(grade, Vector2(543, 870) * SCALE, Vector2(860, 369) * SCALE)
+	stamp.play(rank, Vector2(543, 870) * SCALE, Vector2(860, 369) * SCALE)
 
 func show_stats(elapsed_seconds: int, lives: int, arrows_cleared: int) -> void:
 	var elapsed := "%02d:%02d" % [elapsed_seconds / 60, elapsed_seconds % 60]

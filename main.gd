@@ -13,6 +13,7 @@ const GradeStamp = preload("res://scripts/grade_stamp.gd")
 const LevelResults = preload("res://scripts/level_results.gd")
 const TutorialPointer = preload("res://scripts/tutorial/tutorial_pointer.gd")
 const LEVELS_PER_PAGE = 12
+const WIN_RANKS := ["S", "A", "B", "C", "D"]
 const HINT_PHRASES := ["me!", "here!", "tap me!", "hi!", "yo!"]
 const CREAM = Color("#fff3df")
 const PLUM = Color("#43284f")
@@ -419,7 +420,18 @@ func show_levels(page_index := -1) -> void:
 			style.shadow_size = 2
 			style.shadow_offset = Vector2(0, 3)
 			tile.add_theme_stylebox_override(state, style)
-		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink))
+		var rank := best_level_rank(index) if complete else ""
+		if not rank.is_empty():
+			tile.tooltip_text += " · Best rank %s" % rank
+		tile.draw.connect(draw_level_status.bind(tile, complete, locked, ink, rank))
+		if rank == "S":
+			var flip_duration := 0.48
+			var flip := tile.create_tween().set_loops()
+			flip.tween_interval(10.0 - flip_duration)
+			var update_stamp := func(angle: float):
+				tile.set_meta("rank_stamp_width", maxf(0.03, absf(cos(angle))))
+				tile.queue_redraw()
+			flip.tween_method(update_stamp, 0.0, PI, flip_duration)
 	if has_pagination:
 		var pagination_y := grid_origin.y + grid_height + gap
 		var previous := action("‹", Rect2(64, pagination_y, 59.8, pagination_height), show_levels.bind(page_index - 1))
@@ -443,9 +455,31 @@ func difficulty(number: int) -> String:
 		return "Hard"
 	return "Nightmare"
 
-func draw_level_status(tile: Button, complete: bool, locked: bool, ink: Color) -> void:
+func best_level_rank(index: int) -> String:
+	var rank: String = progress.get_value("level_ranks", "level_%d" % (index + 1), "")
+	return rank if rank in WIN_RANKS else ""
+
+func draw_level_status(tile: Button, complete: bool, locked: bool, ink: Color, rank: String) -> void:
 	var center := Vector2(tile.size.x / 2.0, tile.size.y - 30.0)
-	if complete:
+	if not rank.is_empty():
+		var font := tile.get_theme_font("font")
+		var font_size := 21
+		var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+		var paper := Color("#FFF3DF")
+		var red := Color("#A71930")
+		var stamp_width: float = tile.get_meta("rank_stamp_width", 1.0)
+		tile.draw_set_transform(center, deg_to_rad(-9.0), Vector2(stamp_width, 1.0))
+		tile.draw_rect(Rect2(-24, -14, 48, 28), paper)
+		tile.draw_rect(Rect2(-23, -13, 46, 26), red, false, 2.0, true)
+		tile.draw_rect(Rect2(-20, -10, 40, 20), red, false, 1.0, true)
+		tile.draw_string(font, Vector2(-20, baseline), rank, HORIZONTAL_ALIGNMENT_CENTER,
+			40, font_size, red)
+		# Small fixed flecks give the ink a worn edge without changing on redraw.
+		for fleck: Vector2 in [Vector2(-18, -13), Vector2(13, -10), Vector2(23, 5),
+				Vector2(-10, 10), Vector2(4, 13), Vector2(-3, -3), Vector2(2, 4)]:
+			tile.draw_circle(fleck, 0.7, paper, true, -1.0, true)
+		tile.draw_set_transform(Vector2.ZERO)
+	elif complete:
 		tile.draw_polyline(PackedVector2Array([center + Vector2(-9, 0),
 			center + Vector2(-3, 6), center + Vector2(10, -7)]), text_color(PLUM), 3.5, true)
 	elif locked:
@@ -957,7 +991,6 @@ func choose_path(index: int) -> void:
 		if tutorial != null and tutorial.step == FirstLightTutorial.Step.COMPLETED:
 			progress.set_value("tutorial", "tutorial_completed", true)
 		progress.set_value("progress", "level_%d" % (level_index + 1), true)
-		progress.save("user://progress.cfg")
 		end_level(true)
 
 func end_level(won: bool, loss_message := "Out of lives") -> void:
@@ -967,7 +1000,15 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 		set_process(false)
 	hint.disabled = true
 	if won:
-		show_level_results()
+		var elapsed_seconds := (Time.get_ticks_msec() - level_started_msec) / 1000
+		# Allow half a second per arrow plus setup time, rounded up to five seconds.
+		var target := 5 * ceili((15.0 + board.paths.size() * 0.5) / 5.0)
+		var rank := GradeStamp.grade_for(true, life, elapsed_seconds, target)
+		var previous := best_level_rank(level_index)
+		if previous.is_empty() or WIN_RANKS.find(rank) < WIN_RANKS.find(previous):
+			progress.set_value("level_ranks", "level_%d" % (level_index + 1), rank)
+		progress.save("user://progress.cfg")
+		show_level_results(elapsed_seconds, rank)
 		return
 	anchor_vertically(panel(Rect2(44, 0, 392, 178), PEACH, 20, BORDER), 0.5, -89.0)
 	var result := caption(loss_message, Rect2(66, 0, 348, 68), 32, PLUM, true)
@@ -984,7 +1025,7 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 	stamp_layer.add_child(stamp)
 	stamp.play(GradeStamp.grade_for(false, 0, 0, 0), Vector2.ZERO, Vector2(153, -82))
 
-func show_level_results() -> void:
+func show_level_results(elapsed_seconds: int, rank: String) -> void:
 	var message := ""
 	if level_index == 9:
 		message = "First Light Completed! Your next adventure awaits."
@@ -1003,6 +1044,5 @@ func show_level_results() -> void:
 	results.offset_right = half_size.x
 	results.offset_top = -half_size.y
 	results.offset_bottom = half_size.y
-	var elapsed_seconds := (Time.get_ticks_msec() - level_started_msec) / 1000
-	results.populate(level_index + 1, elapsed_seconds, life, board.paths.size(), message,
+	results.populate(level_index + 1, elapsed_seconds, life, board.paths.size(), rank, message,
 		show_home, advance, restart_level, has_next)
