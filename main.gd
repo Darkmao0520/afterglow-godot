@@ -122,7 +122,7 @@ func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
-	if level_index in [14, 16, 17, 18, 19, 20, 21]:
+	if level_index in [14, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26, 27, 28, 29]:
 		# Fit these dense grids in the space below the toolbar.
 		max_height = page.size.y - play_top - 18.0
 		center_offset = play_top * 0.5
@@ -819,7 +819,9 @@ func start_level(guided := false) -> void:
 	place(board, Rect2(24, 0, 432, 432))
 	page.move_child(board, 0)
 	var level: Dictionary = levels[level_index]
-	var assignments := ArrowTheme.load_arrow_assignments(progress, level_index + 1, level.paths.size())
+	var assignments := PackedInt32Array(level.get("arrow_palette_indices", []))
+	if assignments.is_empty():
+		assignments = ArrowTheme.load_arrow_assignments(progress, level_index + 1, level.paths.size())
 	board.configure(level, assignments)
 	layout_board()
 	board.path_selected.connect(choose_path)
