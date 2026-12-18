@@ -77,7 +77,7 @@ static func load_arrow_assignments(config: ConfigFile, level: int, arrow_count: 
 	var assignments := PackedInt32Array()
 	assignments.resize(arrow_count)
 	assignments.fill(-1)
-	var level_based_palette := level in [22, 24, 25, 26, 27, 28, 29, 31]
+	var level_based_palette := level in [22, 24, 25, 26, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
 	if arrow_count == 0 or ((level < 2 or level > 10) and not level_based_palette):
 		return assignments
 
