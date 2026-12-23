@@ -2,7 +2,7 @@
 
 Afterglow is an arrow puzzle built with Godot 4. Clear the arrows to restore light to a fading world.
 
-**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.67-android/afterglow-android-v1.0.67.apk)**
+**[Download Afterglow for Android (APK)](https://github.com/Darkmao0520/afterglow-godot/releases/download/v1.0.68-android/afterglow-android-v1.0.68.apk)**
 
 ## Run locally
 
@@ -14,11 +14,11 @@ Tap or click an arrow to send it in the direction of its tip. If another path bl
 
 ## Campaign
 
-The campaign has ten 5 × 5 puzzles. Level 1 is fixed and untimed, with two L-shaped arrows and one straight arrow. Release them down, right, then up. Z-shaped arrows first appear in Level 9. Restarting restores all three hearts.
+The campaign includes 100 puzzles in `levels.json`. Level 1 is fixed and untimed, with two L-shaped arrows and one straight arrow. Release them down, right, then up. Z-shaped arrows first appear in Level 9. Restarting restores all three hearts.
 
 The guided tutorial opens on first launch. **Skip tutorial** returns control to the player without marking Level 1 complete. Replay the guide from **Settings → Help · Replay tutorial**. Clearing Level 1 unlocks Level 2. The grid button beside the theme control shows or hides the dashed cell boundaries and saves your preference.
 
-Keep the First Light stage at Levels 1–10 until manual Android testing and approval. For future stages, use `scripts/puzzles/arrow_patterns.gd` to build and validate orthogonal paths, then verify full solutions with the board's collision rules before adding level records. Preserve the numbering of shipped levels because completion is stored by level number.
+For new levels, use `scripts/puzzles/arrow_patterns.gd` to build and validate orthogonal paths, then verify full solutions with the board's collision rules before adding level records. Preserve the numbering of shipped levels because completion is stored by level number.
 
 Run the pattern tests with `godot --headless --path . --script res://tests/arrow_patterns_test.gd`.
 
@@ -42,10 +42,20 @@ Level 1 has white arrowheads. Levels 2–10 use saved cosmetic palette indices f
 
 ## Android release
 
-Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.67-android)
+Download the APK from the [Android release](https://github.com/Darkmao0520/afterglow-godot/releases/tag/v1.0.68-android)
 and open it on an Android device to install. The APK supports ARM64 devices and x86-64 emulators.
 
 To export locally, install Godot 4.6.1 and the matching export templates, configure the Android SDK and Java paths in Godot's Editor Settings, then export the **Android** preset as a debug APK. Android requires a matching signing key for in-place updates.
+
+### AdMob development handoff
+
+Open the extracted `project.godot` in Godot and press F5 to run the game. The Android release workflow uses Godot 4.6.1. Check plugin compatibility with that version before choosing a Godot 4 Android AdMob plugin.
+
+The Android preset currently uses the stock export template. If the plugin requires Gradle, install the Android build template from the Godot editor, enable **Use Gradle Build** in a test preset, and update the CI export workflow before releasing a plugin-enabled APK.
+
+Start with Google's test ad IDs and a locally signed debug APK. For a rewarded continue, see `choose_path()` in `main.gd` for the life-loss flow. Grant the extra life once, when the SDK reports that the reward was earned, and keep retry available when an ad is unavailable or dismissed early.
+
+A local debug APK uses its own signing key. Use a separate test package ID to install it alongside the published game. The repository maintainer can build the eventual update with the existing release signing setup.
 
 ### Signing Android releases
 
