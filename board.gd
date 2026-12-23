@@ -31,7 +31,7 @@ var show_grid_lines := true:
 var magnify_enabled := false
 const DEFAULT_ZOOM := 0.8
 const MIN_ZOOM := 0.6
-const MAX_ZOOM := 8.0
+const MAX_ZOOM := 2.0
 var zoom := DEFAULT_ZOOM
 var pan := Vector2.ZERO
 var pointers: Dictionary = {}
@@ -306,9 +306,6 @@ func toggle_zoom() -> void:
 	pan = Vector2.ZERO
 	queue_redraw()
 
-func magnified_scale() -> float:
-	return maxf(2.5, float(maxi(grid_dimensions.x, grid_dimensions.y)) / 12.0)
-
 func set_pan(value: Vector2) -> void:
 	var limit := size * maxf(zoom - 1.0, 0.0) / 2.0
 	pan = value.clamp(-limit, limit)
@@ -424,7 +421,7 @@ func pinch_and_pan(previous: Vector2, position: Vector2, other: Vector2) -> void
 
 func set_zoom_around(target_zoom: float, origin_point: Vector2, destination_point: Vector2) -> void:
 	var previous_zoom := zoom
-	zoom = clampf(target_zoom, MIN_ZOOM, minf(MAX_ZOOM, magnified_scale() * 2.0))
+	zoom = clampf(target_zoom, MIN_ZOOM, MAX_ZOOM)
 	var center := size * 0.5
 	set_pan(destination_point - center - (origin_point - center - pan) * zoom / previous_zoom)
 
