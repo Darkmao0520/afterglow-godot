@@ -306,17 +306,27 @@ func toggle_zoom() -> void:
 	pan = Vector2.ZERO
 	queue_redraw()
 
-func set_pan(value: Vector2) -> void:
-	pan = Vector2.ZERO
-	if zoom > 1.0:
-		var edge_padding := Vector2.ONE * 16.0
-		var grid_end := origin + cell_spacing * (Vector2(grid_dimensions) - Vector2.ONE)
-		var zoom_offset := size * 0.5 * (1.0 - zoom)
-		var padded_start := (origin - edge_padding) * zoom + zoom_offset
-		var padded_end := (grid_end + edge_padding) * zoom + zoom_offset
-		var lower := (size - edge_padding - padded_end).min(Vector2.ZERO)
-		var upper := (edge_padding - padded_start).max(Vector2.ZERO)
-		pan = value.clamp(lower, upper)
+func set_pan(value: Vector2, keep_zoom_focus := false) -> void:
+	if zoom <= 1.0 and not keep_zoom_focus:
+		queue_redraw()
+		return
+	var edge_padding := Vector2.ONE * 16.0
+	var grid_end := origin + cell_spacing * (Vector2(grid_dimensions) - Vector2.ONE)
+	var zoom_offset := size * 0.5 * (1.0 - zoom)
+	var padded_start := (origin - edge_padding) * zoom + zoom_offset
+	var padded_end := (grid_end + edge_padding) * zoom + zoom_offset
+	var lower := (size - edge_padding - padded_end).min(Vector2.ZERO)
+	var upper := (edge_padding - padded_start).max(Vector2.ZERO)
+	if keep_zoom_focus:
+		# Allow the pinch anchor to move the grid beyond the usual drag bounds.
+		# Keep part of the grid visible so it can always be reached again.
+		lower = lower.min(edge_padding - padded_end)
+		upper = upper.max(size - edge_padding - padded_start)
+	else:
+		# A drag can return from a pinch offset without snapping on its first frame.
+		lower = lower.min(pan)
+		upper = upper.max(pan)
+	pan = value.clamp(lower, upper)
 	queue_redraw()
 
 func animate_hint(index: int, phrase := "") -> void:
@@ -412,8 +422,8 @@ func drag_pointer(id: int, position: Vector2, relative: Vector2) -> void:
 		pinch_and_pan(previous, position, pointers[other_id]["position"])
 	elif pointers[id]["dragging"] or position.distance_to(pointers[id]["start"]) > 8.0:
 		pointers[id]["dragging"] = true
-		if zoom > 1.0:
-			set_pan(pan + relative)
+		if zoom > 1.0 or pan != Vector2.ZERO:
+			set_pan(pan + relative, zoom <= 1.0)
 
 func pinch_and_pan(previous: Vector2, position: Vector2, other: Vector2) -> void:
 	var previous_midpoint := (previous + other) * 0.5
@@ -431,7 +441,7 @@ func set_zoom_around(target_zoom: float, origin_point: Vector2, destination_poin
 	var previous_zoom := zoom
 	zoom = clampf(target_zoom, MIN_ZOOM, MAX_ZOOM)
 	var center := size * 0.5
-	set_pan(destination_point - center - (origin_point - center - pan) * zoom / previous_zoom)
+	set_pan(destination_point - center - (origin_point - center - pan) * zoom / previous_zoom, true)
 
 func view_offset() -> Vector2:
 	return size * 0.5 * (1.0 - zoom) + pan

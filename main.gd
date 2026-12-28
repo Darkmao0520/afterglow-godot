@@ -120,21 +120,13 @@ func update_atmosphere_size() -> void:
 
 func layout_board() -> void:
 	var play_top := 166.0
-	var vertical_inset := 24.0
-	var side_inset := 24.0
-	if level_index == 2:
-		# Match the side clearance in Level 3's reference at phone widths.
-		side_inset = page.size.x * 0.20
-	var play_area := Rect2(
-		Vector2(side_inset, play_top + vertical_inset),
-		Vector2(page.size.x - 2.0 * side_inset, page.size.y - play_top - 2.0 * vertical_inset)
-	)
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
+	var fill_play_area := level_index == 3
 	var roomier_grid := level_index >= 14
-	if roomier_grid:
-		# Fit these dense grids in the space below the toolbar.
+	if fill_play_area or roomier_grid:
+		# Fit these grids in the space below the toolbar.
 		max_width = page.size.x - 16.0
 		max_height = page.size.y - play_top - 18.0
 		center_offset = play_top * 0.5
@@ -156,18 +148,21 @@ func layout_board() -> void:
 		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
-	if roomier_grid:
+	if fill_play_area:
+		# Fit the full grid at starting zoom, including its arrowhead clearance.
+		var available := Vector2(page.size.x, page.size.y - play_top) / Board.DEFAULT_ZOOM
+		step = minf((available.x - 32.0) / spans.x, (available.y - 32.0) / spans.y)
+	elif roomier_grid:
 		# Fit the visible grid at the starting zoom, reserving room for arrowheads.
-		var visible_space := play_area.size - Vector2.ONE * 48.0
+		var visible_space := Vector2(page.size.x, page.size.y - play_top) - Vector2.ONE * 48.0
 		var fit_step := minf(visible_space.x / spans.x, visible_space.y / spans.y) / Board.DEFAULT_ZOOM
 		step = minf(step * 1.25, fit_step)
 		reference_spacing = minf(reference_spacing, step * 1.4)
 	var grid_size := spans * step + Vector2.ONE * 32.0
 	if board.magnify_enabled:
-		# The board clips arrows and guides in screen space while its contents zoom.
-		board.size = play_area.size
-		board.position.x = play_area.position.x
-		anchor_vertically(board, 0.0, play_area.position.y)
+		board.size = Vector2(page.size.x, page.size.y - play_top)
+		board.position.x = 0.0
+		anchor_vertically(board, 0.0, play_top)
 		var grid_center := page.size * 0.5 + Vector2(0.0, center_offset) - board.position
 		board.update_grid_geometry(reference_spacing, Rect2(grid_center - grid_size * 0.5, grid_size))
 	else:
