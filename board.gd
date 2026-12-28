@@ -307,11 +307,16 @@ func toggle_zoom() -> void:
 	queue_redraw()
 
 func set_pan(value: Vector2) -> void:
-	var limit := size * maxf(zoom - 1.0, 0.0) / 2.0
+	pan = Vector2.ZERO
 	if zoom > 1.0:
-		var grid_width := cell_spacing.x * float(grid_dimensions.x - 1) + 32.0
-		limit.x = maxf(limit.x, (grid_width * zoom - size.x) / 2.0)
-	pan = value.clamp(-limit, limit)
+		var edge_padding := Vector2.ONE * 16.0
+		var grid_end := origin + cell_spacing * (Vector2(grid_dimensions) - Vector2.ONE)
+		var zoom_offset := size * 0.5 * (1.0 - zoom)
+		var padded_start := (origin - edge_padding) * zoom + zoom_offset
+		var padded_end := (grid_end + edge_padding) * zoom + zoom_offset
+		var lower := (size - edge_padding - padded_end).min(Vector2.ZERO)
+		var upper := (edge_padding - padded_start).max(Vector2.ZERO)
+		pan = value.clamp(lower, upper)
 	queue_redraw()
 
 func animate_hint(index: int, phrase := "") -> void:
