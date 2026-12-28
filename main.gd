@@ -155,8 +155,9 @@ func layout_board() -> void:
 		reference_spacing = minf(reference_spacing, step * 1.4)
 	var grid_size := spans * step + Vector2.ONE * 32.0
 	if board.magnify_enabled:
-		board.size = Vector2(page.size.x, page.size.y - play_top)
-		board.position.x = 0.0
+		var side_margin := 16.0
+		board.size = Vector2(page.size.x - side_margin * 2.0, page.size.y - play_top)
+		board.position.x = side_margin
 		anchor_vertically(board, 0.0, play_top)
 		var grid_center := page.size * 0.5 + Vector2(0.0, center_offset) - board.position
 		board.update_grid_geometry(reference_spacing, Rect2(grid_center - grid_size * 0.5, grid_size))

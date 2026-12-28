@@ -308,6 +308,9 @@ func toggle_zoom() -> void:
 
 func set_pan(value: Vector2) -> void:
 	var limit := size * maxf(zoom - 1.0, 0.0) / 2.0
+	if zoom > 1.0:
+		var grid_width := cell_spacing.x * float(grid_dimensions.x - 1) + 32.0
+		limit.x = maxf(limit.x, (grid_width * zoom - size.x) / 2.0)
 	pan = value.clamp(-limit, limit)
 	queue_redraw()
 
