@@ -40,6 +40,7 @@ var light_tween: Tween
 var page: Control
 var prepared_levels_page: Control
 var board: Control
+var grid_bottom := 0.0
 var hearts: Label
 var level_timer: Timer
 var clock_label: Label
@@ -123,9 +124,8 @@ func layout_board() -> void:
 	var max_width := lighting.size.x - 16.0
 	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
 	var center_offset := 0.0
-	var fill_play_area := level_index == 3
 	var roomier_grid := level_index >= 14
-	if fill_play_area or roomier_grid:
+	if roomier_grid:
 		# Fit these grids in the space below the toolbar.
 		max_width = page.size.x - 16.0
 		max_height = page.size.y - play_top - 18.0
@@ -148,28 +148,23 @@ func layout_board() -> void:
 		center_offset = page.size.y * 0.01
 	var spans := Vector2(board.grid_dimensions) - Vector2.ONE
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
-	if fill_play_area:
-		# Fit the full grid at starting zoom, including its arrowhead clearance.
-		var available := Vector2(page.size.x, page.size.y - play_top) / Board.DEFAULT_ZOOM
-		step = minf((available.x - 32.0) / spans.x, (available.y - 32.0) / spans.y)
-	elif roomier_grid:
+	if roomier_grid:
 		# Fit the visible grid at the starting zoom, reserving room for arrowheads.
 		var visible_space := Vector2(page.size.x, page.size.y - play_top) - Vector2.ONE * 48.0
 		var fit_step := minf(visible_space.x / spans.x, visible_space.y / spans.y) / Board.DEFAULT_ZOOM
 		step = minf(step * 1.25, fit_step)
 		reference_spacing = minf(reference_spacing, step * 1.4)
 	var grid_size := spans * step + Vector2.ONE * 32.0
-	if board.magnify_enabled:
-		board.size = Vector2(page.size.x, page.size.y - play_top)
-		board.position.x = 0.0
-		anchor_vertically(board, 0.0, play_top)
-		var grid_center := page.size * 0.5 + Vector2(0.0, center_offset) - board.position
-		board.update_grid_geometry(reference_spacing, Rect2(grid_center - grid_size * 0.5, grid_size))
-	else:
-		board.size = grid_size
-		board.position.x = (page.size.x - grid_size.x) / 2.0
-		anchor_vertically(board, 0.5, center_offset - grid_size.y / 2.0)
-		board.update_grid_geometry(reference_spacing)
+	var grid_center := page.size * 0.5 + Vector2(0.0, center_offset)
+	grid_bottom = grid_center.y + grid_size.y * 0.5
+	board.size = Vector2(page.size.x, page.size.y - play_top)
+	board.position.x = 0.0
+	anchor_vertically(board, 0.0, play_top)
+	grid_center -= board.position
+	if not board.magnify_enabled:
+		var view_center: Vector2 = board.size * 0.5
+		grid_center = view_center + (grid_center - view_center) / Board.DEFAULT_ZOOM
+	board.update_grid_geometry(reference_spacing, Rect2(grid_center - grid_size * 0.5, grid_size))
 	atmosphere.set_shader_parameter("board_half_size", grid_size / 2.0)
 
 func is_cleared(index: int) -> bool:
@@ -707,7 +702,7 @@ func draw_setting_toggle(toggle: Button) -> void:
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 func add_grid_button() -> void:
-	var toggle := action("", Rect2(274, 98, 52, 48), Callable())
+	var toggle := action("", Rect2(212, 98, 52, 48), Callable())
 	toggle.toggle_mode = true
 	grid_button = toggle
 	toggle.set_pressed_no_signal(board.show_grid_lines)
@@ -727,6 +722,21 @@ func add_grid_button() -> void:
 			tutorial.grid_toggled()
 	)
 	refresh.call()
+
+func add_center_button() -> void:
+	var button := action("", Rect2(274, 98, 52, 48), board.reset_view)
+	button.tooltip_text = "Center board and reset zoom"
+	button.accessibility_name = button.tooltip_text
+	button.draw.connect(draw_center_icon.bind(button))
+
+func draw_center_icon(button: Button) -> void:
+	var center := button.size * 0.5
+	var ink := arrow_theme.primary_text()
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var point: Vector2 = center + corner * 9.0
+		button.draw_line(point, point - Vector2(corner.x * 5.0, 0.0), ink, 1.5, true)
+		button.draw_line(point, point - Vector2(0.0, corner.y * 5.0), ink, 1.5, true)
+	button.draw_circle(center, 2.0, ink, true, -1.0, true)
 
 func draw_grid_icon(toggle: Button) -> void:
 	var center := toggle.size * 0.5
@@ -772,8 +782,7 @@ func setup_tutorial() -> void:
 	refresh_tutorial()
 
 func layout_tutorial_prompt() -> void:
-	var board_bottom := board.get_rect().end.y
-	var top := (board_bottom + page.size.y - tutorial_footer.size.y) * 0.5
+	var top := (grid_bottom + page.size.y - tutorial_footer.size.y) * 0.5
 	anchor_vertically(tutorial_footer, 0.0, top)
 	anchor_vertically(tutorial_message, 0.0, top + 6.0)
 	anchor_vertically(tutorial_illustration, 0.0, top + 71.0)
@@ -873,6 +882,7 @@ func start_level(guided := false) -> void:
 	layout_board()
 	board.path_selected.connect(choose_path)
 	add_grid_button()
+	add_center_button()
 	if tutorial != null:
 		setup_tutorial()
 	elif level_index == 1 and not progress.get_value("tutorial", "pinch_tutorial_seen", false):

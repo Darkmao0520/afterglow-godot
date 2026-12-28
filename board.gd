@@ -23,7 +23,7 @@ var line_for_arrow: Dictionary = {}
 var spacing: float
 var cell_spacing: Vector2
 var origin: Vector2
-var grid_dashes := PackedVector2Array()
+var grid_guides: Dictionary = {}
 var show_grid_lines := true:
 	set(enabled):
 		show_grid_lines = enabled
@@ -131,14 +131,13 @@ func update_grid_geometry(arrow_spacing := 0.0, grid_rect := Rect2()) -> void:
 			marker_color = line_for_arrow[index]["color"]
 		arrow_visuals[index].set_geometry(points, stroke, border_width, head_radius,
 			marker_radius, marker_color, crystal)
-	update_grid_dashes()
+	update_grid_guides()
 	set_pan(pan)
 
-func update_grid_dashes() -> void:
-	grid_dashes.clear()
+func update_grid_guides() -> void:
+	grid_guides.clear()
 	if spacing <= 0.0:
 		return
-	var guides := {}
 	for index in active:
 		if animations.has(index) and not animations[index]["blocked"]:
 			continue
@@ -150,23 +149,27 @@ func update_grid_dashes() -> void:
 		var heading := exit_heading(index)
 		var visual := arrow_visuals[index]
 		var start := visual.resting_points[-1] + heading * visual.head_outline.polygon[0].x
-		var length := distance_to_edge(start, heading)
-		# Collinear guides pointing at the same edge only need the longest ray.
-		if not guides.has(key) or length > guides[key].z:
-			guides[key] = Vector3(start.x, start.y, length)
-	for key: Vector3i in guides:
-		var ray: Vector3 = guides[key]
-		var start := Vector2(ray.x, ray.y)
-		var heading := (Vector2(key.x, key.y) * cell_spacing).normalized()
-		append_grid_dashes(start, start + heading * ray.z, heading)
+		# Keep the furthest upstream start for collinear guides.
+		if not grid_guides.has(key) or start.dot(heading) < grid_guides[key].dot(heading):
+			grid_guides[key] = start
 
-func append_grid_dashes(start: Vector2, end: Vector2, direction: Vector2) -> void:
-	var length := (end - start).dot(direction)
-	var dash := minf(5.0, spacing * 0.4)
-	for offset in range(ceili(length / (dash * 1.8))):
-		var distance := offset * dash * 1.8
-		grid_dashes.append(start + direction * distance)
-		grid_dashes.append(start + direction * minf(distance + dash, length))
+func draw_grid_guides(offset: Vector2) -> void:
+	var dashes := PackedVector2Array()
+	var dash := minf(5.0, spacing * 0.4) * zoom
+	for key: Vector3i in grid_guides:
+		var start: Vector2 = grid_guides[key] * zoom + offset
+		var heading := (Vector2(key.x, key.y) * cell_spacing).normalized()
+		var length := distance_to_edge(start, heading)
+		if length <= 0.0:
+			continue
+		# Finish the last dash at the clip edge even if it falls in a gap.
+		for index in range(ceili(length / (dash * 1.8))):
+			var distance := index * dash * 1.8
+			dashes.append(start + heading * distance)
+			var end := length if distance + dash * 1.8 >= length else distance + dash
+			dashes.append(start + heading * end)
+	if not dashes.is_empty():
+		draw_multiline(dashes, arrow_theme.grid_color(), 1.0)
 
 func reset() -> void:
 	for state in animations.values():
@@ -183,7 +186,7 @@ func reset() -> void:
 	for visual in arrow_visuals:
 		visual.clear_escape_trail()
 		visual.show()
-	update_grid_dashes()
+	update_grid_guides()
 	clear_hint()
 	queue_redraw()
 
@@ -251,7 +254,7 @@ func animate_path(index: int, is_blocked: bool) -> void:
 	if is_blocked:
 		tween.tween_method(_update_motion.bind(index), 0.0, 1.0, ArrowTheme.BLOCKED_DURATION)
 	else:
-		update_grid_dashes()
+		update_grid_guides()
 		queue_redraw()
 		var length := arrow_visuals[index].path_length
 		var heading := exit_heading(index)
@@ -301,6 +304,9 @@ func _update_motion(value: float, index: int) -> void:
 
 func toggle_zoom() -> void:
 	magnify_enabled = not magnify_enabled
+	reset_view()
+
+func reset_view() -> void:
 	zoom = DEFAULT_ZOOM
 	pointers.clear()
 	pan = Vector2.ZERO
@@ -477,9 +483,9 @@ func _draw() -> void:
 	var offset := view_offset()
 	arrow_layer.position = offset
 	arrow_layer.scale = Vector2.ONE * zoom
+	if show_grid_lines:
+		draw_grid_guides(offset)
 	draw_set_transform(offset, 0.0, Vector2.ONE * zoom)
-	if show_grid_lines and not grid_dashes.is_empty():
-		draw_multiline(grid_dashes, arrow_theme.grid_color(), 1.0 / zoom)
 	for cell: Vector2i in crystal_for_arrow.values():
 		if not obstacles.has(cell):
 			continue
