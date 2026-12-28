@@ -93,7 +93,7 @@ func _ready() -> void:
 	sound_player.volume_db = -10.0
 	add_child(sound_player)
 	sync_music()
-	while level_index + 1 < levels.size() and is_cleared(level_index):
+	while not is_level_locked(level_index + 1):
 		level_index += 1
 	show_home()
 
@@ -172,7 +172,8 @@ func is_cleared(index: int) -> bool:
 
 func is_level_locked(index: int) -> bool:
 	return index < 0 or index >= levels.size() or (
-		index > 0 and not is_cleared(index - 1))
+		index > 0 and not is_cleared(index - 1)
+		and not progress.get_value("skipped_levels", "level_%d" % index, false))
 
 func surface_color(base: Color) -> Color:
 	if base == CORAL.lightened(0.12) or base == CORAL.lightened(0.10):
@@ -701,6 +702,23 @@ func draw_setting_toggle(toggle: Button) -> void:
 	toggle.draw_string(interface_font, Vector2(17 if enabled else 50, 26),
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
+func add_skip_level_button() -> void:
+	var button := action("⇥", Rect2(166, 98, 40, 48), skip_level)
+	button.add_theme_font_size_override("font_size", 22)
+	button.accessibility_name = "Skip level"
+	button.disabled = level_index + 1 >= levels.size()
+	button.tooltip_text = "Skip to the next level" if not button.disabled else "Final level"
+
+func skip_level() -> void:
+	var next_index := level_index + 1
+	if finished or next_index >= levels.size():
+		return
+	progress.set_value("skipped_levels", "level_%d" % next_index, true)
+	if tutorial != null:
+		progress.set_value("tutorial", "tutorial_skipped", true)
+	progress.save("user://progress.cfg")
+	open_level(next_index)
+
 func add_grid_button() -> void:
 	var toggle := action("", Rect2(212, 98, 52, 48), Callable())
 	toggle.toggle_mode = true
@@ -860,8 +878,8 @@ func start_level(guided := false) -> void:
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
 	action("↻", Rect2(398, 32, 50, 48), restart_level).tooltip_text = "Restart puzzle"
 	panel(Rect2(32, 91, 416, 1), BORDER, 0)
-	panel(Rect2(32, 101, 130, 44), CREAM, 19)
-	hearts = caption("", Rect2(32, 101, 130, 44), 27, CORAL, true)
+	panel(Rect2(32, 101, 124, 44), CREAM, 19)
+	hearts = caption("", Rect2(32, 101, 124, 44), 27, CORAL, true)
 	hint = action("✦", Rect2(398, 98, 50, 48), show_hint)
 	hint.tooltip_text = "Hint"
 	add_background_button(Rect2(336, 98, 50, 48))
@@ -881,6 +899,7 @@ func start_level(guided := false) -> void:
 	board.configure(level, assignments)
 	layout_board()
 	board.path_selected.connect(choose_path)
+	add_skip_level_button()
 	add_grid_button()
 	add_center_button()
 	if tutorial != null:
