@@ -42,6 +42,9 @@ var prepared_levels_page: Control
 var board: Control
 var grid_bottom := 0.0
 var hearts: Label
+var stars_label: Label
+const HINT_COST := 5
+const SKIP_COST := 20
 var level_timer: Timer
 var clock_label: Label
 var hint: Button
@@ -120,20 +123,20 @@ func update_atmosphere_size() -> void:
 		refresh_tutorial_pointer.call_deferred()
 
 func layout_board() -> void:
-	var play_top := 166.0
+	var play_top := 192.0
+	var play_bottom := page.size.y - 86.0
 	var max_width := lighting.size.x - 16.0
-	var max_height := minf(max_width * 1.40, lighting.size.y - 260.0)
-	var center_offset := 0.0
+	var max_height := minf(max_width * 1.40, play_bottom - play_top)
+	var center_offset := (play_top + play_bottom - page.size.y) * 0.5
 	var roomier_grid := level_index >= 14
 	if roomier_grid:
 		# Fit these grids in the space below the toolbar.
 		max_width = page.size.x - 16.0
-		max_height = page.size.y - play_top - 18.0
-		center_offset = play_top * 0.5
+		max_height = play_bottom - play_top - 18.0
 	var reference_spacing := page.size.x * 0.23 / float(int(levels[0]["width"]) - 1)
 	if tutorial != null:
-		var tutorial_top := 150.0
-		var tutorial_bottom := page.size.y - 220.0
+		var tutorial_top := play_top
+		var tutorial_bottom := play_bottom - 188.0
 		max_height = minf(max_height, tutorial_bottom - tutorial_top)
 		center_offset = (tutorial_top + tutorial_bottom - page.size.y) * 0.5
 	if level_index < 3:
@@ -150,14 +153,14 @@ func layout_board() -> void:
 	var step := minf((max_width - 32.0) / spans.x, (max_height - 32.0) / spans.y)
 	if roomier_grid:
 		# Fit the visible grid at the starting zoom, reserving room for arrowheads.
-		var visible_space := Vector2(page.size.x, page.size.y - play_top) - Vector2.ONE * 48.0
+		var visible_space := Vector2(page.size.x, play_bottom - play_top) - Vector2.ONE * 48.0
 		var fit_step := minf(visible_space.x / spans.x, visible_space.y / spans.y) / Board.DEFAULT_ZOOM
 		step = minf(step * 1.25, fit_step)
 		reference_spacing = minf(reference_spacing, step * 1.4)
 	var grid_size := spans * step + Vector2.ONE * 32.0
 	var grid_center := page.size * 0.5 + Vector2(0.0, center_offset)
 	grid_bottom = grid_center.y + grid_size.y * 0.5
-	board.size = Vector2(page.size.x, page.size.y - play_top)
+	board.size = Vector2(page.size.x, play_bottom - play_top)
 	board.position.x = 0.0
 	anchor_vertically(board, 0.0, play_top)
 	grid_center -= board.position
@@ -703,15 +706,16 @@ func draw_setting_toggle(toggle: Button) -> void:
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 func add_skip_level_button() -> void:
-	var button := action("⇥", Rect2(166, 98, 40, 48), skip_level)
-	button.add_theme_font_size_override("font_size", 22)
-	button.accessibility_name = "Skip level"
+	var button := action("⇥ %d" % SKIP_COST, Rect2(384, 0, 64, 48), skip_level)
+	anchor_vertically(button, 1.0, -76.0)
+	button.add_theme_font_size_override("font_size", 16)
+	button.accessibility_name = "Skip level for %d stars" % SKIP_COST
 	button.disabled = level_index + 1 >= levels.size()
-	button.tooltip_text = "Skip to the next level" if not button.disabled else "Final level"
+	button.tooltip_text = "Skip to the next level for %d stars" % SKIP_COST if not button.disabled else "Final level"
 
 func skip_level() -> void:
 	var next_index := level_index + 1
-	if finished or next_index >= levels.size():
+	if finished or next_index >= levels.size() or not spend_stars(SKIP_COST):
 		return
 	progress.set_value("skipped_levels", "level_%d" % next_index, true)
 	if tutorial != null:
@@ -720,7 +724,8 @@ func skip_level() -> void:
 	open_level(next_index)
 
 func add_grid_button() -> void:
-	var toggle := action("", Rect2(212, 98, 52, 48), Callable())
+	var toggle := action("", Rect2(32, 0, 52, 48), Callable())
+	anchor_vertically(toggle, 1.0, -76.0)
 	toggle.toggle_mode = true
 	grid_button = toggle
 	toggle.set_pressed_no_signal(board.show_grid_lines)
@@ -742,7 +747,7 @@ func add_grid_button() -> void:
 	refresh.call()
 
 func add_center_button() -> void:
-	var button := action("", Rect2(274, 98, 52, 48), board.reset_view)
+	var button := action("", Rect2(336, 32, 52, 48), board.reset_view)
 	button.tooltip_text = "Center board and reset zoom"
 	button.accessibility_name = button.tooltip_text
 	button.draw.connect(draw_center_icon.bind(button))
@@ -800,7 +805,7 @@ func setup_tutorial() -> void:
 	refresh_tutorial()
 
 func layout_tutorial_prompt() -> void:
-	var top := (grid_bottom + page.size.y - tutorial_footer.size.y) * 0.5
+	var top := (grid_bottom + page.size.y - 86.0 - tutorial_footer.size.y) * 0.5
 	anchor_vertically(tutorial_footer, 0.0, top)
 	anchor_vertically(tutorial_message, 0.0, top + 6.0)
 	anchor_vertically(tutorial_illustration, 0.0, top + 71.0)
@@ -880,9 +885,13 @@ func start_level(guided := false) -> void:
 	panel(Rect2(32, 91, 416, 1), BORDER, 0)
 	panel(Rect2(32, 101, 124, 44), CREAM, 19)
 	hearts = caption("", Rect2(32, 101, 124, 44), 27, CORAL, true)
-	hint = action("✦", Rect2(398, 98, 50, 48), show_hint)
-	hint.tooltip_text = "Hint"
-	add_background_button(Rect2(336, 98, 50, 48))
+	hint = action("✦ %d" % HINT_COST, Rect2(384, 99, 64, 48), show_hint)
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.tooltip_text = "Reveal a safe arrow for %d stars" % HINT_COST
+	hint.accessibility_name = hint.tooltip_text
+	anchor_vertically(panel(Rect2(157, 0, 166, 48), CREAM, 19), 1.0, -76.0)
+	stars_label = caption("", Rect2(157, 0, 166, 48), 22, PLUM, true)
+	anchor_vertically(stars_label, 1.0, -76.0)
 
 	board = Board.new()
 	board.set_arrow_theme(arrow_theme)
@@ -916,7 +925,7 @@ func start_level(guided := false) -> void:
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
 		set_ink(tip, &"font_outline_color", PLUM)
 		tip.add_theme_constant_override("outline_size", 4)
-		anchor_vertically(tip, 1.0, -60.0)
+		anchor_vertically(tip, 1.0, -117.0)
 
 	update_hud()
 	var seconds := int(levels[level_index]["seconds"])
@@ -929,9 +938,9 @@ func setup_pinch_tutorial() -> void:
 	var message := caption("Spread two fingers apart to zoom in.",
 		Rect2(42, 0, 396, 48), 19, PLUM, true)
 	var skip := action("Skip", Rect2(176, 0, 128, 48), Callable())
-	anchor_vertically(card, 1.0, -144.0)
-	anchor_vertically(message, 1.0, -138.0)
-	anchor_vertically(skip, 1.0, -86.0)
+	anchor_vertically(card, 1.0, -214.0)
+	anchor_vertically(message, 1.0, -208.0)
+	anchor_vertically(skip, 1.0, -156.0)
 	var gesture := SpreadGesture.new()
 	page.add_child(gesture)
 	gesture.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -985,12 +994,28 @@ func _process(_delta: float) -> void:
 
 func update_hud() -> void:
 	hearts.text = "♥ ".repeat(life) + "♡ ".repeat(3 - life)
+	stars_label.text = "Stars: %d" % stars_balance()
+
+func stars_balance() -> int:
+	return int(progress.get_value("rewards", "stars", 0))
+
+func spend_stars(cost: int) -> bool:
+	var balance := stars_balance()
+	if balance < cost:
+		stars_label.text = "Need %d stars" % cost
+		return false
+	progress.set_value("rewards", "stars", balance - cost)
+	if progress.save("user://progress.cfg") != OK:
+		progress.set_value("rewards", "stars", balance)
+		return false
+	update_hud()
+	return true
 
 func show_hint() -> void:
-	if finished:
+	if finished or tutorial != null:
 		return
 	var index: int = board.find_hint()
-	if index >= 0:
+	if index >= 0 and spend_stars(HINT_COST):
 		board.animate_hint(index, HINT_PHRASES[next_hint_phrase])
 		next_hint_phrase = (next_hint_phrase + 1) % HINT_PHRASES.size()
 
@@ -1017,6 +1042,9 @@ func choose_path(index: int) -> void:
 	if finished or not is_instance_valid(current) or current.get_parent() != page:
 		return
 	if valid:
+		progress.set_value("rewards", "stars", stars_balance() + 1)
+		progress.save("user://progress.cfg")
+		update_hud()
 		if tutorial != null:
 			tutorial.arrow_escaped(index, board.active.is_empty())
 		if light_tween and light_tween.is_running():
