@@ -16,9 +16,13 @@ var single_cell_directions: Dictionary = {}
 var palette_indices := PackedInt32Array()
 var arrow_theme := ArrowTheme.new()
 var allow_universal_palette := true
+var arrow_size_scale := 1.0
 var enlarge_pressed_arrowhead := false
 var grid_dimensions := Vector2i(2, 2)
 var obstacles: Dictionary = {}
+var countdown_cells: Array[Vector2i] = []
+var countdown_start := 0
+var countdown_remaining := 0
 var crystal_for_arrow: Dictionary = {}
 var line_for_arrow: Dictionary = {}
 var spacing: float
@@ -73,6 +77,18 @@ func configure(level: Dictionary, assignments := PackedInt32Array()) -> void:
 		var heading := Vector2i(int(entry[1]), int(entry[2]))
 		if absi(heading.x) + absi(heading.y) == 1:
 			single_cell_directions[int(entry[0])] = heading
+	var countdown: Array = level.get("countdown_block", [])
+	countdown_cells.clear()
+	countdown_start = 0
+	if not countdown.is_empty():
+		countdown_cells.append(Vector2i(int(countdown[0]), int(countdown[1])))
+		countdown_start = int(countdown[2])
+		for key in ["additional_countdown_block", "third_countdown_block", "fourth_countdown_block", "fifth_countdown_block", "sixth_countdown_block", "seventh_countdown_block"]:
+			var extra: Array = level.get(key, [])
+			if not extra.is_empty():
+				countdown_cells.append(Vector2i(int(extra[0]), int(extra[1])))
+		for cell in level.get("extra_countdown_cells", []):
+			countdown_cells.append(Vector2i(int(cell[0]), int(cell[1])))
 	crystal_for_arrow.clear()
 	line_for_arrow.clear()
 	grid_dimensions = Vector2i(int(level["width"]), int(level["height"]))
@@ -110,9 +126,9 @@ func update_grid_geometry(arrow_spacing := 0.0, grid_rect := Rect2()) -> void:
 	spacing = minf(cell_spacing.x, cell_spacing.y)
 	origin = grid_rect.position + Vector2.ONE * 16.0
 	var style_spacing := arrow_spacing if arrow_spacing > 0.0 else spacing
-	var stroke := clampf(style_spacing * 0.15, 1.6, 5.0)
-	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, style_spacing * 0.05)
-	var head_radius := minf(8.0, style_spacing * 0.29)
+	var stroke := clampf(style_spacing * 0.15, 1.6, 5.0) * arrow_size_scale
+	var border_width := minf(ArrowTheme.OUTLINE_WIDTH, style_spacing * 0.05) * arrow_size_scale
+	var head_radius := minf(8.0, style_spacing * 0.29) * arrow_size_scale
 	for index in range(arrow_visuals.size()):
 		var points := PackedVector2Array()
 		for cell in paths[index]:
@@ -178,6 +194,10 @@ func reset() -> void:
 	animations.clear()
 	pointers.clear()
 	obstacles.clear()
+	countdown_remaining = countdown_start
+	if countdown_remaining > 0:
+		for cell in countdown_cells:
+			obstacles[cell] = true
 	for cell in crystal_for_arrow.values():
 		obstacles[cell] = true
 	for line in line_for_arrow.values():
@@ -277,6 +297,12 @@ func remove_arrow(index: int) -> void:
 	arrow_visuals[index].clear_escape_trail()
 	arrow_visuals[index].hide()
 	clear_linked_obstacles(index, obstacles)
+	if countdown_remaining > 0:
+		countdown_remaining -= 1
+		if countdown_remaining == 0:
+			for cell in countdown_cells:
+				obstacles.erase(cell)
+			update_grid_guides()
 
 func clear_linked_obstacles(index: int, cells: Dictionary) -> void:
 	if crystal_for_arrow.has(index):
@@ -487,6 +513,19 @@ func _draw() -> void:
 	if show_grid_lines:
 		draw_grid_guides(offset)
 	draw_set_transform(offset, 0.0, Vector2.ONE * zoom)
+	if countdown_remaining > 0:
+		for cell in countdown_cells:
+			var center := _point(cell)
+			var radius := spacing * 0.48
+			draw_circle(center, radius, Color("#433478"), true, -1.0, true)
+			draw_arc(center, radius, 0.0, TAU, 24, Color("#d9cbff"), 1.0, true)
+			var font := get_theme_default_font()
+			var font_size := maxi(8, roundi(radius * 1.55))
+			var label := str(countdown_remaining)
+			var label_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+			draw_string(font, center + Vector2(-label_width * 0.5, baseline), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 	for cell: Vector2i in crystal_for_arrow.values():
 		if not obstacles.has(cell):
 			continue

@@ -888,6 +888,7 @@ func start_level(guided := false) -> void:
 	board.set_arrow_theme(arrow_theme)
 	board.magnify_enabled = level_index >= 1
 	board.allow_universal_palette = level_index != 0
+	board.arrow_size_scale = 0.8 if level_index >= 150 else 1.0
 	board.enlarge_pressed_arrowhead = level_index == 0
 	board.show_grid_lines = progress.get_value("settings", "show_grid_lines", true)
 	board.clip_contents = true
@@ -909,6 +910,9 @@ func start_level(guided := false) -> void:
 		setup_pinch_tutorial()
 	if not board.obstacles.is_empty():
 		var instruction := "Clear marked arrows to open blocking lines." if not board.line_for_arrow.is_empty() else "Clear marked arrows to break crystals."
+		if board.countdown_start > 0:
+			var blocks := "blocks" if board.countdown_cells.size() > 1 else "block"
+			instruction = "Send %d arrows out to remove the numbered %s." % [board.countdown_start, blocks]
 		var tip := caption(instruction, Rect2(24, 0, 432, 35), 18, CREAM, true)
 		set_ink(tip, &"font_outline_color", PLUM)
 		tip.add_theme_constant_override("outline_size", 4)
