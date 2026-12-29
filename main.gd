@@ -888,6 +888,7 @@ func start_level(guided := false) -> void:
 	board.set_arrow_theme(arrow_theme)
 	board.magnify_enabled = level_index >= 1
 	board.allow_universal_palette = level_index != 0
+	board.enlarge_pressed_arrowhead = level_index == 0
 	board.show_grid_lines = progress.get_value("settings", "show_grid_lines", true)
 	board.clip_contents = true
 	place(board, Rect2(24, 0, 432, 432))
