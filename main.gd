@@ -42,9 +42,14 @@ var prepared_levels_page: Control
 var board: Control
 var grid_bottom := 0.0
 var hearts: Label
-var stars_label: Label
+const BACK_ICON := preload("res://assets/icons/tabler/chevron-left.svg")
+const RECENTER_ICON := preload("res://assets/icons/tabler/focus-centered.svg")
+const RESTART_ICON := preload("res://assets/icons/tabler/rotate-clockwise.svg")
+const HINT_ICON := preload("res://assets/icons/tabler/bulb.svg")
+const GRID_ICON := preload("res://assets/icons/tabler/grid-pattern.svg")
+const SKIP_ICON := preload("res://assets/icons/tabler/player-skip-forward.svg")
+const HINT_ICON_INK := Color("#FFD54F")
 const HINT_COST := 5
-const SKIP_COST := 20
 var level_timer: Timer
 var clock_label: Label
 var hint: Button
@@ -216,6 +221,8 @@ func text_color(base: Color) -> Color:
 			return arrow_theme.secondary_text()
 		CORAL:
 			return CORAL if arrow_theme.light_background else Color("#FFABA6")
+		HINT_ICON_INK:
+			return Color("#8A5800") if arrow_theme.light_background else HINT_ICON_INK
 	return base
 
 func box(fill: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
@@ -296,6 +303,35 @@ func action(value: String, rect: Rect2, callback: Callable, primary := false, cu
 		button.pressed.connect(callback)
 	place(button, rect)
 	return button
+
+func set_gameplay_icon(button: Button, texture: Texture2D, ink := PLUM) -> void:
+	button.icon = texture
+	if button.text.is_empty():
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width", 26)
+	button.add_theme_constant_override("h_separation", 3)
+	for state in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		set_ink(button, "icon_%s_color" % state, ink)
+	set_ink(button, &"icon_disabled_color", MUTED)
+
+func add_star_cost_badge(button: Button, cost: int) -> void:
+	var badge := Label.new()
+	badge.text = str(cost)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_theme_font_size_override("font_size", 14)
+	badge.add_theme_color_override("font_color", Color.WHITE)
+	var circle := StyleBoxFlat.new()
+	circle.bg_color = Color("#C52232")
+	circle.set_corner_radius_all(12)
+	badge.add_theme_stylebox_override("normal", circle)
+	button.add_child(badge)
+	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	badge.offset_left = -18.0
+	badge.offset_right = 6.0
+	badge.offset_top = -6.0
+	badge.offset_bottom = 18.0
 
 func anchor_vertically(control: Control, edge: float, top: float) -> void:
 	var height := control.size.y
@@ -706,16 +742,16 @@ func draw_setting_toggle(toggle: Button) -> void:
 		"ON" if enabled else "OFF", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 func add_skip_level_button() -> void:
-	var button := action("⇥ %d" % SKIP_COST, Rect2(384, 0, 64, 48), skip_level)
+	var button := action("", Rect2(384, 0, 64, 48), skip_level)
+	set_gameplay_icon(button, SKIP_ICON)
 	anchor_vertically(button, 1.0, -76.0)
-	button.add_theme_font_size_override("font_size", 16)
-	button.accessibility_name = "Skip level for %d stars" % SKIP_COST
+	button.accessibility_name = "Skip level"
 	button.disabled = level_index + 1 >= levels.size()
-	button.tooltip_text = "Skip to the next level for %d stars" % SKIP_COST if not button.disabled else "Final level"
+	button.tooltip_text = "Skip to the next level" if not button.disabled else "Final level"
 
 func skip_level() -> void:
 	var next_index := level_index + 1
-	if finished or next_index >= levels.size() or not spend_stars(SKIP_COST):
+	if finished or next_index >= levels.size():
 		return
 	progress.set_value("skipped_levels", "level_%d" % next_index, true)
 	if tutorial != null:
@@ -734,8 +770,7 @@ func add_grid_button() -> void:
 	var refresh := func():
 		toggle.tooltip_text = "Hide escape guides" if toggle.button_pressed else "Show escape guides"
 		toggle.accessibility_name = toggle.tooltip_text
-		toggle.queue_redraw()
-	toggle.draw.connect(draw_grid_icon.bind(toggle))
+		set_gameplay_icon(toggle, GRID_ICON, PLUM if toggle.button_pressed else MUTED)
 	toggle.toggled.connect(func(enabled: bool):
 		board.show_grid_lines = enabled
 		progress.set_value("settings", "show_grid_lines", enabled)
@@ -750,23 +785,7 @@ func add_center_button() -> void:
 	var button := action("", Rect2(336, 32, 52, 48), board.reset_view)
 	button.tooltip_text = "Center board and reset zoom"
 	button.accessibility_name = button.tooltip_text
-	button.draw.connect(draw_center_icon.bind(button))
-
-func draw_center_icon(button: Button) -> void:
-	var center := button.size * 0.5
-	var ink := arrow_theme.primary_text()
-	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var point: Vector2 = center + corner * 9.0
-		button.draw_line(point, point - Vector2(corner.x * 5.0, 0.0), ink, 1.5, true)
-		button.draw_line(point, point - Vector2(0.0, corner.y * 5.0), ink, 1.5, true)
-	button.draw_circle(center, 2.0, ink, true, -1.0, true)
-
-func draw_grid_icon(toggle: Button) -> void:
-	var center := toggle.size * 0.5
-	var ink := arrow_theme.primary_text() if toggle.button_pressed else arrow_theme.secondary_text()
-	toggle.draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), ink, false, 1.5)
-	toggle.draw_line(center + Vector2(0, -9), center + Vector2(0, 9), ink, 1.5, true)
-	toggle.draw_line(center + Vector2(-9, 0), center + Vector2(9, 0), ink, 1.5, true)
+	set_gameplay_icon(button, RECENTER_ICON)
 
 func sync_music() -> void:
 	if progress.get_value("settings", "music", true):
@@ -876,22 +895,24 @@ func start_level(guided := false) -> void:
 	lighting.show()
 	life = 3
 	finished = false
-	var back := action("←", Rect2(28, 30, 57.5, 52.9), show_levels)
+	var back := action("", Rect2(28, 30, 57.5, 52.9), show_levels)
+	set_gameplay_icon(back, BACK_ICON)
 	back.tooltip_text = "Levels"
-	back.add_theme_font_size_override("font_size", 23)
+	back.accessibility_name = "Back to levels"
 	panel(Rect2(165, 31, 150, 49), CREAM, 22)
 	caption("Level %d" % (level_index + 1), Rect2(165, 31, 150, 49), 25, PLUM, true)
-	action("↻", Rect2(398, 32, 50, 48), restart_level).tooltip_text = "Restart puzzle"
+	var restart := action("", Rect2(398, 32, 50, 48), restart_level)
+	set_gameplay_icon(restart, RESTART_ICON)
+	restart.tooltip_text = "Restart puzzle"
+	restart.accessibility_name = restart.tooltip_text
 	panel(Rect2(32, 91, 416, 1), BORDER, 0)
 	panel(Rect2(32, 101, 124, 44), CREAM, 19)
 	hearts = caption("", Rect2(32, 101, 124, 44), 27, CORAL, true)
-	hint = action("✦ %d" % HINT_COST, Rect2(384, 99, 64, 48), show_hint)
-	hint.add_theme_font_size_override("font_size", 16)
+	hint = action("", Rect2(384, 99, 64, 48), show_hint)
+	set_gameplay_icon(hint, HINT_ICON, HINT_ICON_INK)
+	add_star_cost_badge(hint, HINT_COST)
 	hint.tooltip_text = "Reveal a safe arrow for %d stars" % HINT_COST
 	hint.accessibility_name = hint.tooltip_text
-	anchor_vertically(panel(Rect2(157, 0, 166, 48), CREAM, 19), 1.0, -76.0)
-	stars_label = caption("", Rect2(157, 0, 166, 48), 22, PLUM, true)
-	anchor_vertically(stars_label, 1.0, -76.0)
 
 	board = Board.new()
 	board.set_arrow_theme(arrow_theme)
@@ -994,7 +1015,6 @@ func _process(_delta: float) -> void:
 
 func update_hud() -> void:
 	hearts.text = "♥ ".repeat(life) + "♡ ".repeat(3 - life)
-	stars_label.text = "Stars: %s" % str(level_stars()).trim_suffix(".0")
 
 func level_stars() -> float:
 	return (board.paths.size() - board.active.size()) * 0.25
@@ -1005,7 +1025,6 @@ func stars_balance() -> float:
 func spend_stars(cost: int) -> bool:
 	var balance := stars_balance()
 	if balance < cost:
-		stars_label.text = "Wallet needs %d" % cost
 		return false
 	progress.set_value("rewards", "stars", balance - cost)
 	if progress.save("user://progress.cfg") != OK:
@@ -1018,7 +1037,9 @@ func show_hint() -> void:
 	if finished or tutorial != null:
 		return
 	var index: int = board.find_hint()
-	if index >= 0 and spend_stars(HINT_COST):
+	if index >= 0 and stars_balance() < HINT_COST:
+		hint.tooltip_text = "You need %d stars in your wallet" % HINT_COST
+	elif index >= 0 and spend_stars(HINT_COST):
 		board.animate_hint(index, HINT_PHRASES[next_hint_phrase])
 		next_hint_phrase = (next_hint_phrase + 1) % HINT_PHRASES.size()
 
