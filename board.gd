@@ -574,6 +574,7 @@ func _draw_path(index: int) -> void:
 	var head_scale := Vector2.ONE * 1.35 if enlarge_pressed_arrowhead and selected else Vector2.ONE
 	visual.head_outline.scale = head_scale
 	visual.head_fill.scale = head_scale
+	visual.set_selection_pulse(enlarge_pressed_arrowhead and selected, arrow_theme.visual_effects)
 	var trail_gradient := arrow_theme.escape_trail_gradient() if arrow_theme.visual_effects else null
 	visual.update_escape_trail(clampf(spacing * 2.0, 44.0, 88.0), trail_gradient)
 	var palette_index := palette_indices[index]
