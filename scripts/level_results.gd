@@ -3,7 +3,7 @@ extends Control
 const GradeStamp := preload("res://scripts/grade_stamp.gd")
 const ART := preload("res://assets/images/level_complete.png")
 const SCALE := 0.42
-const EXTRA_STATS_HEIGHT := 184
+const EXTRA_STATS_HEIGHT := 408
 const ART_SIZE := Vector2(1086, 1448 + EXTRA_STATS_HEIGHT)
 const INK := Color("#360749")
 const MAX_HEARTS := 3
@@ -15,7 +15,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func populate(level_number: int, elapsed_seconds: int, lives: int, arrows_cleared: int, rank: String, message: String,
-		home: Callable, advance: Callable, replay: Callable, has_next: bool) -> void:
+		home: Callable, advance: Callable, replay: Callable, has_next: bool, earned_stars: float, wallet_stars: float) -> void:
 	# Extend the results band while keeping the hearts and buttons at their original proportions.
 	texture_region(Rect2(0, 0, 1086, 670), Rect2(0, 0, 1086, 670))
 	texture_region(Rect2(0, 670, 1086, 330), Rect2(0, 670, 1086, 330 + EXTRA_STATS_HEIGHT))
@@ -26,7 +26,7 @@ func populate(level_number: int, elapsed_seconds: int, lives: int, arrows_cleare
 		"Level Complete!", 36, HORIZONTAL_ALIGNMENT_CENTER)
 	replace_text(Rect2(426, 566, 233, 67), Rect2(410, 566, 13, 67),
 		"Level %d" % level_number, 22, HORIZONTAL_ALIGNMENT_CENTER)
-	show_stats(elapsed_seconds, lives, arrows_cleared)
+	show_stats(elapsed_seconds, lives, arrows_cleared, earned_stars, wallet_stars)
 	if not has_next:
 		replace_text(Rect2(350, 1172 + EXTRA_STATS_HEIGHT, 390, 77), Rect2(750, 1172, 15, 77),
 			"Levels", 26, HORIZONTAL_ALIGNMENT_CENTER)
@@ -44,15 +44,15 @@ func populate(level_number: int, elapsed_seconds: int, lives: int, arrows_cleare
 	add_child(stamp)
 	stamp.play(rank, Vector2(543, 870) * SCALE, Vector2(860, 369) * SCALE)
 
-func show_stats(elapsed_seconds: int, lives: int, arrows_cleared: int) -> void:
+func show_stats(elapsed_seconds: int, lives: int, arrows_cleared: int, earned_stars: float, wallet_stars: float) -> void:
 	var elapsed := "%02d:%02d" % [elapsed_seconds / 60, elapsed_seconds % 60]
 	# A blocked arrow tap costs one life, and a win clears every arrow.
 	var lives_lost := MAX_HEARTS - lives
 	var total_taps := arrows_cleared + lives_lost
 	var accuracy := "%d%%" % roundi(100.0 * arrows_cleared / total_taps) if total_taps > 0 else "—"
-	var labels := ["Time consumed", "Hearts remaining", "Lives lost", "Accuracy"]
-	var values := [elapsed, "%d / %d" % [lives, MAX_HEARTS], str(lives_lost), accuracy]
-	texture_region(Rect2(630, 805, 30, 68), Rect2(164, 700, 761, 465))
+	var labels := ["Time consumed", "Hearts remaining", "Lives lost", "Accuracy", "Stars earned", "Star wallet"]
+	var values := [elapsed, "%d / %d" % [lives, MAX_HEARTS], str(lives_lost), accuracy, "+%s" % str(earned_stars).trim_suffix(".0"), str(wallet_stars).trim_suffix(".0")]
+	texture_region(Rect2(630, 805, 30, 68), Rect2(164, 700, 761, 689))
 	for row in range(labels.size()):
 		var y := 705 + row * 112
 		make_label(labels[row], Rect2(202, y, 485, 112), 20, HORIZONTAL_ALIGNMENT_LEFT)

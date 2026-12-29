@@ -994,15 +994,18 @@ func _process(_delta: float) -> void:
 
 func update_hud() -> void:
 	hearts.text = "♥ ".repeat(life) + "♡ ".repeat(3 - life)
-	stars_label.text = "Stars: %d" % stars_balance()
+	stars_label.text = "Stars: %s" % str(level_stars()).trim_suffix(".0")
 
-func stars_balance() -> int:
-	return int(progress.get_value("rewards", "stars", 0))
+func level_stars() -> float:
+	return (board.paths.size() - board.active.size()) * 0.25
+
+func stars_balance() -> float:
+	return float(progress.get_value("rewards", "stars", 0))
 
 func spend_stars(cost: int) -> bool:
 	var balance := stars_balance()
 	if balance < cost:
-		stars_label.text = "Need %d stars" % cost
+		stars_label.text = "Wallet needs %d" % cost
 		return false
 	progress.set_value("rewards", "stars", balance - cost)
 	if progress.save("user://progress.cfg") != OK:
@@ -1042,8 +1045,6 @@ func choose_path(index: int) -> void:
 	if finished or not is_instance_valid(current) or current.get_parent() != page:
 		return
 	if valid:
-		progress.set_value("rewards", "stars", stars_balance() + 1)
-		progress.save("user://progress.cfg")
 		update_hud()
 		if tutorial != null:
 			tutorial.arrow_escaped(index, board.active.is_empty())
@@ -1061,6 +1062,8 @@ func choose_path(index: int) -> void:
 		end_level(true)
 
 func end_level(won: bool, loss_message := "Out of lives") -> void:
+	if finished:
+		return
 	finished = true
 	if is_instance_valid(level_timer):
 		level_timer.stop()
@@ -1074,6 +1077,7 @@ func end_level(won: bool, loss_message := "Out of lives") -> void:
 		var previous := best_level_rank(level_index)
 		if previous.is_empty() or WIN_RANKS.find(rank) < WIN_RANKS.find(previous):
 			progress.set_value("level_ranks", "level_%d" % (level_index + 1), rank)
+		progress.set_value("rewards", "stars", stars_balance() + level_stars())
 		progress.save("user://progress.cfg")
 		show_level_results(elapsed_seconds, rank)
 		return
@@ -1112,4 +1116,4 @@ func show_level_results(elapsed_seconds: int, rank: String) -> void:
 	results.offset_top = -half_size.y
 	results.offset_bottom = half_size.y
 	results.populate(level_index + 1, elapsed_seconds, life, board.paths.size(), rank, message,
-		show_home, advance, restart_level, has_next)
+		show_home, advance, restart_level, has_next, level_stars(), stars_balance())
